@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/motiondivision/ai-kit",
-  "commit": "1e424943582cbbdb6e3f410687e39f96451447bb",
+  "commit": "293de53a125d2f1626a5a315fe33d99b0b5349a6",
   "license": "MIT",
   "author": {
     "name": "Motion",
@@ -40,10 +40,10 @@
     },
     {
       "path": "packages/motion-ai/package.json",
-      "sha256": "a9441186eb244a32029abe0d35f1cd6a740309fd73faec21dd3c8114d1579bfb",
+      "sha256": "067646b575d96e04e8de369a984abf9c8b9719bd772f6629cde2aff0893daec7",
       "content": {
         "name": "motion-ai",
-        "version": "14.2.0",
+        "version": "14.5.0",
         "description": "Install the Motion AI Kit — installs Motion skills into your AI coding agents and configures Motion's hosted MCP servers.",
         "author": {
           "name": "Matt Perry",

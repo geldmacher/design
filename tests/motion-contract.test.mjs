@@ -73,9 +73,11 @@ test('Motion guidance covers controlled free, gated, unavailable and scope-expan
   assert.match(skill, /separate explicit request/);
   assert.match(skill, /insert panel/);
   assert.match(skill, /Performance Doctor report card/);
-  assert.doesNotMatch(skill, /insert-motion|open-performance-report|generate-css-easing/);
-  assert.doesNotMatch(search, /insert-motion|open-performance-report|generate-css-easing/);
-  const paidTool = /insert-motion|open-performance-report|update-performance-report|generate-css-easing|motion\.dev\/plus/;
+  assert.match(skill, /Server-served Motion skills are outside this integration/);
+  assert.match(search, /Leave skill catalogues unread/);
+  assert.doesNotMatch(skill, /insert-motion|open-performance-report|generate-css-easing|skill:\/\/|npx motion-ai|save-transition/);
+  assert.doesNotMatch(search, /insert-motion|open-performance-report|generate-css-easing|skill:\/\/|npx motion-ai|save-transition/);
+  const paidTool = /insert-motion|open-performance-report|update-performance-report|generate-css-easing|motion\.dev\/plus|skill:\/\/|npx motion-ai|save-transition/;
   function walk(relative) {
     for (const name of fs.readdirSync(path.join(root, relative))) {
       const child = path.join(relative, name);
