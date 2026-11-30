@@ -2,52 +2,52 @@
   "$schema": "./impeccable.pin.schema.json",
   "schemaVersion": 2,
   "name": "Impeccable",
-  "version": "4.11.1",
+  "version": "4.12.0",
   "repository": "https://github.com/pbakaus/impeccable",
-  "tag": "skill-v4.11.1",
-  "tagObject": "2a8a0ca09eaf4a23daab9e910a7db259b11163cb",
-  "commit": "2fc5e1459efbbf06d92c7306517c286bf12490cf",
+  "tag": "skill-v4.12.0",
+  "tagObject": "fa1bee0b9ca2e54e3b9c06179a771e16ff224588",
+  "commit": "e8bb44356318379e054dc61c46b1340060945d4f",
   "archive": {
     "name": "universal.zip",
-    "url": "https://github.com/pbakaus/impeccable/releases/download/skill-v4.11.1/universal.zip",
-    "sha256": "c0907957a5892b7a0eae6f8d6fb12420ec370a16dfad27115e09e946285e9531"
+    "url": "https://github.com/pbakaus/impeccable/releases/download/skill-v4.12.0/universal.zip",
+    "sha256": "b8bc3b6056ad6ebeebbb35cd7790a2328d5ad04bbcf7e45d1f45b593cb3a3b33"
   },
   "engine": {
-    "version": "0.1.31",
-    "tag": "engine-v0.1.31",
-    "tagObject": "c0340e9edc92cd1130597d9cdf600802217c735b",
-    "commit": "ce0733287403d77e1017612ec0bc9f5a9251b52a",
-    "releaseId": 458802688,
+    "version": "0.1.32",
+    "tag": "engine-v0.1.32",
+    "tagObject": "fd54152e118cbfd0ad597b2b4e6155da1ce11ad3",
+    "commit": "4238c08186485be8fe1a98582078322b7392fe92",
+    "releaseId": 461272294,
     "assets": {
       "darwin-arm64": {
-        "id": 793719515,
-        "url": "https://github.com/pbakaus/impeccable/releases/download/engine-v0.1.31/impeccable-darwin-arm64",
-        "sha256": "0d96cf802af6c52f3ed0925a409c7f4a1eda6a4c4b8274ff545b1d23e8dd6ae6",
-        "size": 21429056
+        "id": 803056614,
+        "url": "https://github.com/pbakaus/impeccable/releases/download/engine-v0.1.32/impeccable-darwin-arm64",
+        "sha256": "36daa783fff56b9bc08836a311cf8cbe37cae92017b6e60e944dd06704e49024",
+        "size": 21544928
       },
       "darwin-x64": {
-        "id": 793719514,
-        "url": "https://github.com/pbakaus/impeccable/releases/download/engine-v0.1.31/impeccable-darwin-x64",
-        "sha256": "af28d77242fc345f11ade5075c304beef2e938a3df70905a95f9864708ee0a2a",
-        "size": 24253536
+        "id": 803056606,
+        "url": "https://github.com/pbakaus/impeccable/releases/download/engine-v0.1.32/impeccable-darwin-x64",
+        "sha256": "bf1e266be92696793fe395c044730e335559f6ac8907c019b6f2d3b6f6e9cff4",
+        "size": 24393048
       },
       "linux-arm64": {
-        "id": 793719510,
-        "url": "https://github.com/pbakaus/impeccable/releases/download/engine-v0.1.31/impeccable-linux-arm64",
-        "sha256": "fd488471ae6df728e260bb54c26d0f7fa9235765777f8ee2ff28e9d3dba0dc6b",
-        "size": 22139184
+        "id": 803056604,
+        "url": "https://github.com/pbakaus/impeccable/releases/download/engine-v0.1.32/impeccable-linux-arm64",
+        "sha256": "02725065db488780d86954f4106be6cc0cdf373e88e7c19891cb4c357889a85d",
+        "size": 22294832
       },
       "linux-x64": {
-        "id": 793719543,
-        "url": "https://github.com/pbakaus/impeccable/releases/download/engine-v0.1.31/impeccable-linux-x64",
-        "sha256": "01c642862b0e505277bb8810b1a74aacc42b2b38eb24bc69bc0bcf324089be77",
-        "size": 26551280
+        "id": 803056640,
+        "url": "https://github.com/pbakaus/impeccable/releases/download/engine-v0.1.32/impeccable-linux-x64",
+        "sha256": "739c719efdca8f93e0c7ce1499588c47d26bbde2f8bb63b093cd6a5ccf6a6913",
+        "size": 26723312
       },
       "windows-x64": {
-        "id": 793719568,
-        "url": "https://github.com/pbakaus/impeccable/releases/download/engine-v0.1.31/impeccable-windows-x64.exe",
-        "sha256": "f6606bbf6bd8993e2b0dab98261c27659a865e7dcbc775986d40e8808527ff47",
-        "size": 24753032
+        "id": 803056655,
+        "url": "https://github.com/pbakaus/impeccable/releases/download/engine-v0.1.32/impeccable-windows-x64.exe",
+        "sha256": "97f56fc57d14fee25af6f0656703a0471292ce2319a482c680c71afec06ce0cb",
+        "size": 24901008
       }
     }
   }

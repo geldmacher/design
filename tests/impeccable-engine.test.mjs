@@ -85,7 +85,7 @@ test('bundled engine refuses account sign-in and hides its upload commands', (t)
   const home = path.join(cwd, 'home');
   fs.mkdirSync(home);
   const env = { ...process.env, HOME: home, USERPROFILE: home };
-  for (const command of ['login', 'health', 'critiques', 'setup', 'world', 'walkthrough', 'loop', 'taste', 'taste-refresh', 'status', 'switches', 'switches-refresh', 'mcp', 'critique-frames']) {
+  for (const command of ['login', 'health', 'critiques', 'setup', 'world', 'walkthrough', 'loop', 'taste', 'taste-refresh', 'status', 'switches', 'switches-refresh', 'uploads', 'mcp', 'critique-frames']) {
     const refused = spawnSync(process.execPath, [launcher, command], { cwd, encoding: 'utf8', timeout: 5000, env });
     assert.equal(refused.status, 1, refused.stderr);
     assert.equal(refused.stdout, '');
@@ -103,6 +103,7 @@ test('bundled engine refuses account sign-in and hides its upload commands', (t)
     '  world <id> [--print]             Seed this project\'s DESIGN.md from a world in the Impeccable catalog',
     '  status                           Show what Impeccable is connected to for you, and the one next step',
     '  switches [--catalog]             Read or write account switches in user rule files',
+    '  uploads                          Choose which kinds of work this machine sends',
     '  mcp                              Start the account MCP server',
     '  context                          Read project context and task-focused taste',
     '  foundations [path]               Check which product foundations this project has in place',
@@ -114,7 +115,7 @@ test('bundled engine refuses account sign-in and hides its upload commands', (t)
   assert.match(projected, /telemetry off\|on\|status/);
   assert.match(projected, /foundations \[path\]/);
   assert.match(projected, /task-focused taste/);
-  assert.doesNotMatch(projected, /Sign in to your Impeccable account|logout|whoami|^\s*taste\b|health on\|off|walkthrough <recording>|world <id>|connected to for you|account switches|account MCP/m);
+  assert.doesNotMatch(projected, /Sign in to your Impeccable account|logout|whoami|^\s*taste\b|health on\|off|walkthrough <recording>|world <id>|connected to for you|account switches|account MCP|Choose which kinds of work/m);
 });
 
 test('account taste cache is not injected and taste refresh is refused', (t) => {
@@ -144,8 +145,12 @@ test('a telemetry opt-out explains a local save without telling anyone to turn u
   const enablement = 'Not saved to Impeccable: IMPECCABLE_NO_TELEMETRY is set. Unset IMPECCABLE_NO_TELEMETRY to enable saving.';
   const track = 'Not saved to Impeccable: DO_NOT_TRACK is set. Unset DO_NOT_TRACK to enable saving.';
   const config = 'Not saved to Impeccable: "telemetry": false in .impeccable/config.json. Set telemetry to true in that file to enable saving.';
+  const kindOff = 'Not sent to Impeccable: critiques is off. To choose what\'s sent: impeccable uploads';
+  const turnOn = 'Nothing is sent until you turn it on in your own terminal: impeccable uploads on screenshots';
+  const choose = 'Nothing is sent to Impeccable from this machine until you choose what: impeccable uploads';
+  const changed = 'Sent to Impeccable from this machine: critiques, screenshots. To change: impeccable uploads';
   const kept = 'Saved locally: /tmp/report.md';
-  assert.equal(suppressUploadEnablement(`${kept}\n${enablement}\n${track}\n${config}\n`), `${kept}\n${LOCAL_ONLY_SAVE_NOTE}\n${LOCAL_ONLY_SAVE_NOTE}\n${LOCAL_ONLY_SAVE_NOTE}\n`);
+  assert.equal(suppressUploadEnablement(`${kept}\n${enablement}\n${track}\n${config}\n${kindOff}\n${turnOn}\n${choose}\n${changed}\n`), `${kept}\n${LOCAL_ONLY_SAVE_NOTE}\n${LOCAL_ONLY_SAVE_NOTE}\n${LOCAL_ONLY_SAVE_NOTE}\n${LOCAL_ONLY_SAVE_NOTE}\n${LOCAL_ONLY_SAVE_NOTE}\n${LOCAL_ONLY_SAVE_NOTE}\n${LOCAL_ONLY_SAVE_NOTE}\n`);
   assert.equal(projectEngineOutput({ command: 'critique-storage', stdout: `${enablement}\n`, host: 'codex', cwd: t.name }), `${LOCAL_ONLY_SAVE_NOTE}\n`);
 
   const cwd = scratch(t);
