@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.29.0 - 2026-11-30
+
 - Update bundled Impeccable to skill 4.12.0 and native engine 0.1.32. Each upload kind stays off until the person turns that kind on, and turning a kind off waits for an upload already in flight. A telemetry opt-out still beats an on switch. Design keeps its Cursor pre-write denial hook. Every bundled engine run still sets `IMPECCABLE_NO_TELEMETRY=1`, `IMPECCABLE_NO_TASTE=1`, and `IMPECCABLE_NO_SWITCH_SYNC=1`. `uploads` and the other account commands stay refused before the engine starts. `loop connect` would point other agents at a local `impeccable mcp` process; Design does not run that wiring and does not add an Impeccable MCP server.
 
 - Update the bundled free Motion guidance to ai-kit commit `293de53a125d2f1626a5a315fe33d99b0b5349a6` (skill version 1.0.0). The free best-practice guides now come from upstream `skills/animate/`, and the index keeps that file's animate skill header. The insert panel, CSS spring generator, transition editor, MotionScore audit, saved transitions, and the new upgrade skill stay outside the free integration.
