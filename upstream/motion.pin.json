@@ -3,10 +3,10 @@
   "repository": "https://github.com/motiondivision/ai-kit",
   "branch": "main",
   "version": "1.0.0",
-  "commit": "1e424943582cbbdb6e3f410687e39f96451447bb",
+  "commit": "293de53a125d2f1626a5a315fe33d99b0b5349a6",
   "license": "MIT",
   "archive": {
-    "url": "https://codeload.github.com/motiondivision/ai-kit/zip/1e424943582cbbdb6e3f410687e39f96451447bb",
-    "sha256": "d8583ffd0b7532e0e17f62a4fe37d8f73de48fcd691540d448ff6b800e782a1d"
+    "url": "https://codeload.github.com/motiondivision/ai-kit/zip/293de53a125d2f1626a5a315fe33d99b0b5349a6",
+    "sha256": "2532187e0329adebd4e846ca30fd03be4dabe7bcaeabbedf971e3e11cce5db75"
   }
 }

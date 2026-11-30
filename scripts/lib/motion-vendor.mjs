@@ -9,17 +9,34 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const repository = 'https://github.com/motiondivision/ai-kit';
 export const endpoint = 'https://mcp.motion.dev';
 export const destinations = ['skills/motion', 'modules/motion.json', 'upstream/motion.pin.json', 'upstream/motion.lock.json', 'upstream/motion-license.json', 'upstream/patches/motion-plugin.patch'];
-const skillPrefix = 'plugins/motion/skills/motion/';
-const expectedFiles = ['SKILL.md', 'best-practices/base-ui.md', 'best-practices/css-or-motion.md', 'best-practices/index.md', 'best-practices/motion.md', 'best-practices/react.md', 'best-practices/vue.md', 'codex/index.md', 'css-spring/index.md', 'insert/index.md', 'performance-audit/index.md', 'transition-preview/index.md'];
-const replacedContracts = {
-  'SKILL.md': '69f9fe4de5bd0618dd3578925e0f21df5ebb5161e2665ed2aa1ed55edef3be0f',
-  'codex/index.md': 'e8cd498864f0c744d872c9d28cc6b4ba84d12c63cbd92c2ae66e2717dbe12b88',
+const skillRoots = ['plugins/motion/skills/', 'skills/'];
+// Upstream paths mapped back to the installed free skill. The animate files are
+// the former best-practices guides. The entry skill and docs skill are replaced
+// by the first-party overlays below.
+const installedSources = {
+  'SKILL.md': 'plugins/motion/skills/motion/SKILL.md',
+  'best-practices/base-ui.md': 'skills/animate/base-ui.md',
+  'best-practices/css-or-motion.md': 'skills/animate/css-or-motion.md',
+  'best-practices/index.md': 'skills/animate/SKILL.md',
+  'best-practices/motion.md': 'skills/animate/motion.md',
+  'best-practices/react.md': 'skills/animate/react.md',
+  'best-practices/vue.md': 'skills/animate/vue.md',
+  'codex/index.md': 'skills/docs/SKILL.md',
 };
-// Inventoried upstream files that are not installed. css-spring is CSS easing
-// generation. insert prefers the Motion+ insert panel. performance-audit is
-// MotionScore plus the Performance Doctor report card. transition-preview is
-// the transition editor.
-export const excludedImports = ['css-spring/index.md', 'insert/index.md', 'performance-audit/index.md', 'transition-preview/index.md'];
+const replacedContracts = {
+  'SKILL.md': 'dc32d0d36663786fbc9da371b6c0a401f09794d52fc6df6cd01397d51dafcd64',
+  'codex/index.md': '6209b05a0ce426f628e231b0b3bb0a9fc71a80fc61cfd7ea14a4206d3e3c5d59',
+};
+// Inventoried upstream files that are not installed. add-component is the insert
+// panel and prefers Motion+. css-spring is CSS easing generation.
+// performance-audit is MotionScore plus the Performance Doctor report card.
+// transition-preview is the transition editor. upgrade replaces framer-motion
+// and uninstalls it.
+const excludedSources = ['skills/add-component/SKILL.md', 'skills/css-spring/SKILL.md', 'skills/performance-audit/SKILL.md', 'skills/transition-preview/SKILL.md', 'skills/upgrade/SKILL.md'];
+export const excludedImports = ['add-component/SKILL.md', 'css-spring/SKILL.md', 'performance-audit/SKILL.md', 'transition-preview/SKILL.md', 'upgrade/SKILL.md'];
+const expectedSources = [...Object.values(installedSources), ...excludedSources].sort();
+const upstreamDocsPointer = 'The latest docs are available via the Motion MCP. Search it with the `docs` skill (`skill://motion/docs/SKILL.md`).';
+const localDocsPointer = 'The latest docs are available via the Motion MCP. Check the [Codex](../codex/index.md) documentation.';
 const trimTrailingWhitespace = text => text.replace(/[ \t]+$/gm, '');
 export const hash = value => createHash('sha256').update(value).digest('hex');
 const json = value => `${JSON.stringify(value, null, 2)}\n`;
@@ -77,10 +94,10 @@ function archiveFiles(archive, commit) {
   for (const name of names) if (!name.startsWith(prefix) || name.includes('\\') || name.slice(0, -1).split('/').some(p => p === '..' || p === '.' || !p)) throw new Error(`Unsafe Motion archive entry: ${name}`);
   if (/^l/m.test(run(['-Z', '-l', archive]).toString())) throw new Error('Motion archive contains a symlink.');
   if (names.some(name => /\/(?:LICENSE|COPYING|NOTICE)(?:\.[^/]*)?$/i.test(name))) throw new Error('Motion license inventory changed. Review and retain the new notices before importing.');
-  const skillFiles = names.filter(n => n.startsWith(prefix + skillPrefix) && !n.endsWith('/')).map(n => n.slice((prefix + skillPrefix).length)).sort();
-  if (!equal(skillFiles, expectedFiles)) throw new Error('Unexpected Motion upstream skill inventory. Review the importer.');
+  const skillFiles = names.filter(name => name.startsWith(prefix) && !name.endsWith('/') && skillRoots.some(root => name.slice(prefix.length).startsWith(root))).map(name => name.slice(prefix.length)).sort();
+  if (!equal(skillFiles, expectedSources)) throw new Error('Unexpected Motion upstream skill inventory. Review the importer.');
   const result = {};
-  for (const relative of [...expectedFiles.map(p => skillPrefix + p), 'plugins/motion/.cursor-plugin/plugin.json', 'packages/motion-ai/package.json']) {
+  for (const relative of [...expectedSources, 'plugins/motion/.cursor-plugin/plugin.json', 'packages/motion-ai/package.json']) {
     const name = prefix + relative;
     if (!names.includes(name)) throw new Error(`Missing Motion archive input: ${relative}`);
     result[relative] = run(['-p', archive, name]).toString('utf8');
@@ -111,22 +128,22 @@ export function project({ base = root, archive, commit, expectedHash, source } =
   if (manifest.license !== 'MIT' || installer.license !== 'MIT' || manifest.name !== 'motion') throw new Error('Unverified Motion license or identity.');
   const pin = validatePin({ schemaVersion: 1, repository, branch: 'main', version: manifest.version, commit, license: 'MIT', archive: { url: `https://codeload.github.com/motiondivision/ai-kit/zip/${commit}`, sha256: archiveHash } });
   const outputs = {}, imports = [], patches = [];
-  for (const relative of expectedFiles) {
-    if (excludedImports.includes(relative) || (!relative.startsWith('best-practices/') && !Object.hasOwn(replacedContracts, relative))) continue;
-    const original = upstream[skillPrefix + relative];
+  for (const relative of Object.keys(installedSources).sort()) {
+    const upstreamPath = installedSources[relative];
+    const original = upstream[upstreamPath];
     let content = original;
     if (Object.hasOwn(replacedContracts, relative)) {
       if (hash(original) !== replacedContracts[relative]) throw new Error(`Unknown Motion replacement input: ${relative}. Review the upstream change first.`);
       content = fs.readFileSync(path.join(base, 'overlays/skills/motion', relative), 'utf8').replaceAll('@VERSION@', pin.version);
-    } else if (relative === 'best-practices/react.md') {
-      content = replaceOnce(content, '-   **Never** import from `framer-motion`.', '-   For projects already using Motion, use the imports below. Preserve compatible `framer-motion` imports in existing projects unless migration is explicitly requested.');
-    } else if (relative === 'best-practices/motion.md') {
-      content = replaceOnce(content, '-   Import from `motion`, never from `framer-motion`.', '-   For projects using Motion, import from `motion`. Preserve the existing animation stack; this guidance does not authorize installing or migrating packages.');
+    } else {
+      if (relative === 'best-practices/react.md') content = replaceOnce(content, '-   **Never** import from `framer-motion`.', '-   For projects already using Motion, use the imports below. Preserve compatible `framer-motion` imports in existing projects unless migration is explicitly requested.');
+      if (relative === 'best-practices/motion.md') content = replaceOnce(content, '-   Import from `motion`, never from `framer-motion`.', '-   For projects using Motion, import from `motion`. Preserve the existing animation stack; this guidance does not authorize installing or migrating packages.');
+      if (relative === 'best-practices/motion.md' || relative === 'best-practices/react.md' || relative === 'best-practices/vue.md') content = replaceOnce(content, upstreamDocsPointer, localDocsPointer);
     }
     content = trimTrailingWhitespace(content);
     const destination = `skills/motion/${relative}`;
     outputs[destination] = content;
-    imports.push({ source: skillPrefix + relative, destination, before: hash(original), after: hash(content) });
+    imports.push({ source: upstreamPath, destination, before: hash(original), after: hash(content) });
     patches.push(patch(original, content, destination));
   }
   outputs['skills/motion/agents/openai.yaml'] = fs.readFileSync(path.join(base, 'overlays/skills/motion/agents/openai.yaml'), 'utf8');
@@ -134,7 +151,7 @@ export function project({ base = root, archive, commit, expectedHash, source } =
   outputs['upstream/motion.pin.json'] = json(pin);
   outputs['upstream/motion-license.json'] = json({ repository, commit, license: 'MIT', author: manifest.author, evidence: ['plugins/motion/.cursor-plugin/plugin.json', 'packages/motion-ai/package.json'].map(p => ({ path: p, sha256: hash(upstream[p]), content: JSON.parse(upstream[p]) })), note: 'The upstream archive declares MIT in both manifests and contains no standalone license text. These original declarations are retained without inventing an upstream copyright notice.' });
   outputs['upstream/patches/motion-plugin.patch'] = patches.join('');
-  outputs['upstream/motion.lock.json'] = json({ schemaVersion: 1, pin, transformations: ['free-skill-overlay', 'free-search-overlay', 'preserve-installed-stack', 'trim-trailing-whitespace'], imports, files: sorted(Object.fromEntries(Object.entries(outputs).map(([p, content]) => [p, hash(content)]))) });
+  outputs['upstream/motion.lock.json'] = json({ schemaVersion: 1, pin, transformations: ['free-skill-overlay', 'free-search-overlay', 'local-free-search-guide', 'preserve-installed-stack', 'trim-trailing-whitespace'], imports, files: sorted(Object.fromEntries(Object.entries(outputs).map(([p, content]) => [p, hash(content)]))) });
   return { pin, files: encode(outputs) };
 }
 

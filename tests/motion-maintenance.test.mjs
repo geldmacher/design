@@ -6,7 +6,7 @@ import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { root, hash, prepare, apply, project, check, validateInstalled, destinations, excludedImports } from '../scripts/lib/motion-vendor.mjs';
 
-const commit = '1e424943582cbbdb6e3f410687e39f96451447bb';
+const commit = '293de53a125d2f1626a5a315fe33d99b0b5349a6';
 const inputs = JSON.parse(fs.readFileSync(new URL('./fixtures/motion-upstream.json', import.meta.url)));
 function fixture(t, modify = files => files) {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'motion-maintenance-'));
@@ -52,6 +52,17 @@ test('Motion import prepares, reviews, applies and reprojects identical pinned f
     const guidance = fs.readFileSync(path.join(f.base, 'skills/motion', relative), 'utf8');
     assert.equal(/[ \t]+$/m.test(guidance), false, relative);
   }
+  const index = fs.readFileSync(path.join(f.base, 'skills/motion/best-practices/index.md'), 'utf8');
+  assert.match(index, /^---\nname: animate\n/);
+  assert.match(index, /# Animation best practices/);
+  for (const relative of ['best-practices/motion.md', 'best-practices/react.md', 'best-practices/vue.md']) {
+    const guidance = fs.readFileSync(path.join(f.base, 'skills/motion', relative), 'utf8');
+    assert.match(guidance, /Check the \[Codex\]\(\.\.\/codex\/index\.md\) documentation\./);
+    assert.doesNotMatch(guidance, /skill:\/\//);
+  }
+  assert.match(fs.readFileSync(path.join(f.base, 'skills/motion/SKILL.md'), 'utf8'), /Server-served Motion skills are outside this integration/);
+  assert.match(fs.readFileSync(path.join(f.base, 'skills/motion/codex/index.md'), 'utf8'), /Leave skill catalogues unread/);
+  assert.match(fs.readFileSync(path.join(f.base, 'skills/motion/best-practices/motion.md'), 'utf8'), /Preserve the existing animation stack/);
   const first = owned(f.base);
   const again = prepare(f);
   apply({ base: f.base, id: again.id });
@@ -70,6 +81,8 @@ test('Motion rejects corrupt archive, source mismatch and unknown replacement in
   assert.throws(() => prepare(unknown), /Unknown Motion replacement input/);
   const added = fixture(t, files => { files['plugins/motion/skills/motion/unexpected.md'] = 'unexpected'; return files; });
   assert.throws(() => prepare(added), /inventory/);
+  const addedSkill = fixture(t, files => { files['skills/surprise/SKILL.md'] = 'unexpected'; return files; });
+  assert.throws(() => prepare(addedSkill), /inventory/);
 });
 
 test('Motion detects baseline, recipe, candidate and projection drift without losing work', t => {

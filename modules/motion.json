@@ -6,8 +6,8 @@
   "source": {
     "type": "vendored",
     "url": "https://github.com/motiondivision/ai-kit",
-    "commit": "1e424943582cbbdb6e3f410687e39f96451447bb",
-    "archiveSha256": "d8583ffd0b7532e0e17f62a4fe37d8f73de48fcd691540d448ff6b800e782a1d"
+    "commit": "293de53a125d2f1626a5a315fe33d99b0b5349a6",
+    "archiveSha256": "2532187e0329adebd4e846ca30fd03be4dabe7bcaeabbedf971e3e11cce5db75"
   },
   "license": "MIT",
   "capabilities": [
