@@ -21,11 +21,11 @@ The generated `skills/design/references/capabilities.md` is the skill's only rou
 1. The module must improve website or web-app design work without introducing a competing project-context format.
 2. `PRODUCT.md`, `DESIGN.md`, and `.impeccable/` remain canonical.
 3. No runtime download, dynamic module URL, package installation, unpinned foreign skill, or hidden model/provider routing.
-4. Every contribution must exist, be declared by the applicable Agent Plugins, Cursor, or Codex package contract where required, and be owned by exactly one curated module.
+4. Every contribution must exist, be declared by the applicable Agent Plugins, Grok Build, or Codex package contract where required, and be owned by exactly one curated module.
 5. Vendored code needs source/license notices, a pin, hashes, an explicit transformation allowlist, tests, and a maintainer-only sync.
 6. An MCP module must add the real MCP configuration and manifest entry together. Do not add empty MCP scaffolding.
 
-Build projection narrows contributions per target. Cursor and Codex retain their host adapters, role contracts and the free Motion MCP configuration. The Agent Plugins v1 package contributes the three skills (`design`, `impeccable`, `motion`) and their generic runtime; native hooks, root agents and MCP configuration are removed from its projected module manifests.
+Build projection narrows contributions per target. Grok Build and Codex retain their host adapters, role contracts and the free Motion MCP configuration. The Agent Plugins v1 package contributes the three skills (`design`, `impeccable`, `motion`) and their generic runtime; native hooks, root agents and MCP configuration are removed from its projected module manifests.
 
 ## First-party change review
 
@@ -39,4 +39,4 @@ Build projection narrows contributions per target. Cursor and Codex retain their
 
 `design-core:detector-scan` owns the explicit `design detect -- <target...>` surface. It validates local project containment, invokes only the detector bundled with the approved Impeccable skill, and returns a versioned Design JSON envelope. The operation is read-only, works independently of hook activation, and does not expose upstream installation, update, URL, stdin, or automatic-fix paths.
 
-The same first-party runtime facade resolves bundled scripts and host environment for manual scans and native hook adapters. Cursor and Codex retain their different hook protocols and fail-open behavior; the Agent Plugins package exposes only the manual scan because the standard does not define hooks.
+The same first-party runtime facade resolves bundled scripts and host environment for manual scans and native hook adapters. Grok Build and Codex retain their different hook protocols and fail-open behavior; the Agent Plugins package exposes only the manual scan because the standard does not define hooks.

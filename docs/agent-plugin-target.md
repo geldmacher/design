@@ -23,7 +23,7 @@ The package contains:
 - package-contained runtime and pinned provenance used by those skills;
 - the MIT wrapper license and third-party notices for Apache-2.0 Impeccable and MIT Motion.
 
-It intentionally contains no `mcp.json`, extension namespace, Cursor/Codex manifest, Marketplace metadata, hook adapter, root agent prompt, or client-specific skill metadata. The native packages configure the free Motion MCP; the portable package supplies local Motion guidance only. A client may independently provide compatible search and resource-reading tools, but this package does not configure or emulate them.
+It intentionally contains no `mcp.json`, extension namespace, Grok Build or Codex manifest, Marketplace metadata, hook adapter, root agent prompt, or client-specific skill metadata. The native packages configure the free Motion MCP; the portable package supplies local Motion guidance only. A client may independently provide compatible search and resource-reading tools, but this package does not configure or emulate them.
 
 All three skills use Agent Skills frontmatter and declare the identities `design`, `impeccable` and `motion`. The package makes those skills discoverable; each compatible client decides how a user or model sees and loads them. Agent Plugins v1 does not define a universal slash, dollar, or bare-text command syntax.
 
@@ -31,7 +31,7 @@ The Design lifecycle, stakeholder questionnaire, and read-only change review rem
 
 ## Native compatibility layers
 
-| Capability | Agent Plugins v1 | Cursor | Codex | OpenCode 2.1.2 |
+| Capability | Agent Plugins v1 | Grok Build | Codex | OpenCode 2.1.2 |
 | --- | --- | --- | --- | --- |
 | Skills | Identities `design`, `impeccable`, `motion`; client-specific exposure | `/design`, `/impeccable`, `/motion` | `$design`, `$impeccable`, `$motion` | `/design` or `@design`; `/impeccable` and `/motion` are explicit |
 | Motion through Design | Loaded `design` skill operation | `/design motion` | `$design motion` | `/design motion` or `@design motion` |
@@ -42,7 +42,7 @@ The Design lifecycle, stakeholder questionnaire, and read-only change review rem
 | Specialized roles | Bundled degraded instructions | Native agents | Generic inherited subagents | OpenCode subagent tool, or the bundled degraded contract |
 | Local deployment helper | No | Yes | Yes | Yes, merging the shared OpenCode config |
 
-The native packages remain separate compatibility layers. They are not embedded as client-specific extensions in the standard package.
+The Grok Build column is the desktop package formerly labeled Cursor. Its host key remains `cursor`, and its manifest stays `.cursor-plugin/plugin.json`. The native packages remain separate compatibility layers. They are not embedded as client-specific extensions in the standard package.
 
 ## Validation and evidence
 

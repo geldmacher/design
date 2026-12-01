@@ -15,9 +15,9 @@ Design helps people ship websites and web apps that feel intentional. Act as a f
 - Keep a shared, host-neutral core behind thin host-native adapters.
 - Route changes to the same effective configuration through shared reading, preview, and writing logic. Preserve override precedence and unrelated settings; report the effective state read back after writes.
 - Keep the Agent Plugins v1 package as the portable skills-only floor; do not emulate hooks, native agents, distribution, or activation.
-- Cursor enters through `/design`, resolves plugin files from `${CURSOR_PLUGIN_ROOT}`, and may enforce known UI issues before a write.
+- Grok Build (formerly Cursor) enters through `/design`, resolves plugin files from `${CURSOR_PLUGIN_ROOT}`, and may enforce known UI issues before a write. Keep the host key `cursor`. Do not rename `.cursor-plugin/`, `~/.cursor/plugins/local/`, or `${CURSOR_PLUGIN_ROOT}`.
 - Codex enters through `$design`, resolves plugin files from `${PLUGIN_ROOT}`, and reports issues after a change or at Stop. It does not pretend to roll back completed edits.
-- OpenCode 2.1.2 enters through `/design` or `@design`. Skills are registered from the installed package directory. OpenCode configuration and commands are shared. Merge only this plugin's entries and preserve all unrelated settings, skill paths, and commands. See [OpenCode installation](docs/installation.md#opencode) for deployment and recovery.
+- OpenCode 2.1.2 enters through `/design` or `@design`. Skills are registered from the installed package directory. OpenCode configuration and commands are shared. Merge only this plugin's entries and preserve all unrelated settings, skill paths, and commands. See [OpenCode installation](docs/installation.md#3c-install-the-opencode-archive) for deployment and recovery.
 - Do not silently guess an unknown host, provider, or tool contract. Preserve observable host differences.
 - Specialized roles inherit the user's selected parent model. Do not add hidden model overrides or conversation forks.
 
@@ -28,7 +28,7 @@ Impeccable is pinned vendored upstream. Update it only through the maintainer sy
 ## Verification and authority
 
 - Preserve human control. Work repository-only unless the user separately authorizes installation, live-host actions, commits, pushes, pull requests, deployment, or publication.
-- Keep evidence precise: repository gates, local installation, fresh Cursor or Codex runtime smoke, and Marketplace publication are separate states.
+- Keep evidence precise: repository gates, local installation, fresh Grok Build or Codex runtime smoke, and Marketplace publication are separate states.
 - Runtime changes require both host contracts, repository gates, and fresh host evidence before making a runtime-support claim.
 - Anchor behavior checks to entrypoints actually used by skills, CLIs, and adapters, and assert observable output and state. Fixtures for current runtime acceptance must exercise its required validation branches rather than bypass them through retired formats.
 - Infrastructure diagnostics fail open for product edits, but remain visible. Never turn missing evidence into a positive result.
@@ -43,4 +43,4 @@ npm run release-check
 git diff --check
 ```
 
-This root file is the single shared development instruction for Cursor and Codex. Do not duplicate it in `.cursor/rules` or `.agents/AGENTS.md`, and do not ship or declare it as a plugin runtime component.
+This root file is the single shared development instruction for Grok Build and Codex. Do not duplicate it in `.cursor/rules` or `.agents/AGENTS.md`, and do not ship or declare it as a plugin runtime component.

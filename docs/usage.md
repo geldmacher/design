@@ -2,7 +2,7 @@
 
 Open your website or web-app project, point the assistant to the relevant page or files, and describe the result you want. Include what should stay the same, such as existing components, branding, or the order of a checkout flow.
 
-The examples below use **Codex** syntax: `$design`. In **Cursor**, use `/design` with the same request. These are messages to your assistant, not terminal commands. You can describe the outcome in your own language, including German; command names are optional. Design can also be selected automatically for matching interface requests; an explicit choice of another skill takes precedence.
+The examples below use **Codex** syntax: `$design`. In **Grok Build (formerly Cursor)**, use `/design` with the same request. These are messages to your assistant, not terminal commands. You can describe the outcome in your own language, including German; command names are optional. Design can also be selected automatically for matching interface requests; an explicit choice of another skill takes precedence.
 
 ## Recommended workflows
 
@@ -198,7 +198,7 @@ Use `motion` for animation implementation and Motion API guidance. It brings loc
 | Ask an API question without edits | `$design motion Explain how AnimatePresence handles removed React children. Consult free official docs; do not edit files` |
 | Find a free example | `$design motion Find and read an anonymously accessible React exit-animation example through the connected Motion server` |
 
-In Cursor, replace `$design` with `/design`: for example, `/design motion Fix AnimatePresence in app/cart`. Direct `/motion` in Cursor and `$motion` in Codex load the same specialist. For everyday work, Design remains the shared entry point and can also select Motion from a clear request such as “Fix this Motion layout animation using our installed version.”
+In Grok Build, replace `$design` with `/design`: for example, `/design motion Fix AnimatePresence in app/cart`. Direct `/motion` in Grok Build and `$motion` in Codex load the same specialist. For everyday work, Design remains the shared entry point and can also select Motion from a clear request such as “Fix this Motion layout animation using our installed version.”
 
 `animate` handles animation purpose, timing and visual direction through Impeccable. `motion` handles technical implementation; Design may use it to supplement that direction. Both use the existing `PRODUCT.md`, `DESIGN.md` and `.impeccable/` context. Advice and assessment requests remain read-only.
 
@@ -213,7 +213,7 @@ In Cursor, replace `$design` with `/design`: for example, `/design motion Fix An
 
 The plugin does not install an animation library into your application. A normal animation request does not authorize package installation, upgrades or migration from `framer-motion`. Design checks existing dependencies and versions, preserves compatible imports, and reports a missing dependency before proceeding with work that requires it. Installing or migrating needs its own explicit request.
 
-Follow [Motion host setup and the connection check](installation.md#bundled-free-motion-documentation) for Cursor or Codex. `/design checks` and optional UI checks are independent of Motion's MCP connection; enabling hooks is not a prerequisite. The portable package supplies local skills only and does not configure MCP.
+Follow [Motion host setup and the connection check](installation.md#bundled-free-motion-documentation) for Grok Build or Codex. `/design checks` and optional UI checks are independent of Motion's MCP connection; enabling hooks is not a prerequisite. The portable package supplies local skills only and does not configure MCP.
 
 ### Free scope and fallback
 
@@ -326,7 +326,7 @@ When you want to enable checks:
 $design checks
 ```
 
-Checks previews the exact configuration changes and waits for your confirmation. In Cursor and Codex, applying it enables the project's plugin checks. It preserves unrelated settings and reports the effective state afterward. Checks does not create or update `PRODUCT.md` or `DESIGN.md`. Declining leaves checks off. Guided setup offers this same preview as its last step, and that confirmation is separate from any earlier yes.
+Checks previews the exact configuration changes and waits for your confirmation. In Grok Build and Codex, applying it enables the project's plugin checks. It preserves unrelated settings and reports the effective state afterward. Checks does not create or update `PRODUCT.md` or `DESIGN.md`. Declining leaves checks off. Guided setup offers this same preview as its last step, and that confirmation is separate from any earlier yes.
 
 You can inspect or change checks directly later:
 
@@ -342,7 +342,7 @@ An explicit `on` or `off` changes the configuration. Other ordinary interface re
 
 | Editor | When a known UI issue is found |
 | --- | --- |
-| Cursor | A check can stop a proposed write before it changes the file. |
+| Grok Build | A check can stop a proposed write before it changes the file. |
 | Codex | A check reports after an edit or when the assistant finishes, and requests correction. The completed edit is not rolled back. |
 
 Infrastructure failures, such as malformed configuration or an unavailable detector, remain visible and allow edits to proceed. The [portable Agent Plugins package](agent-plugin-target.md) provides manual operations but no automatic hooks.
@@ -367,6 +367,6 @@ For example, shared `hook.enabled: true` plus local `hook.enabled: false` means 
 
 Clear requests for `setup`, `checks`, `review`, and `questionnaire` select those operations. “Review this checkout page” remains an ordinary interface request; it does not silently become a Git review. Words such as “setup” or “checks” inside a page brief do not trigger project setup or enable checks.
 
-You can also use the bundled toolkit directly with `$impeccable` in Codex or `/impeccable` in Cursor. For everyday work, the single Design entry point covers both the toolkit and the additional project operations.
+You can also use the bundled toolkit directly with `$impeccable` in Codex or `/impeccable` in Grok Build. For everyday work, the single Design entry point covers both the toolkit and the additional project operations.
 
 [All documentation](README.md) · [Complete command reference](commands.md)

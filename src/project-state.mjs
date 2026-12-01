@@ -67,7 +67,7 @@ export function detectProjectConflicts(projectRoot, options = {}) {
       host,
       path: path.relative(root, directSkill),
       message: host === 'cursor'
-        ? 'A project-local Cursor Impeccable skill can shadow the plugin copy.'
+        ? 'A project-local Impeccable skill under .cursor/skills can shadow the Grok Build plugin copy.'
         : 'A repository Codex Impeccable skill duplicates the plugin skill name.',
     });
   }
@@ -80,7 +80,7 @@ export function detectProjectConflicts(projectRoot, options = {}) {
       severity: 'diagnostic',
       host,
       path: path.relative(root, hooksPath),
-      message: `The project ${host === 'cursor' ? 'Cursor' : 'Codex'} hook manifest is malformed; it was not changed.`,
+      message: `The project ${host === 'cursor' ? 'Grok Build (.cursor/hooks.json)' : 'Codex'} hook manifest is malformed; it was not changed.`,
     });
   } else if (hooks.value?.hooks && valueContainsMarker(hooks.value.hooks)) {
     conflicts.push({

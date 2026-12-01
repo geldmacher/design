@@ -46,8 +46,9 @@ for (const full of [false, true]) {
       json(join(item.repository, 'package.json'), { name: plugin, version: baseVersion, type: 'module', scripts });
       for (const host of ['cursor', 'codex', 'opencode']) json(join(item.repository, `.${host}-plugin/plugin.json`), { name: plugin, version: baseVersion });
       const cli = join(item.repository, 'scripts/local-plugin-deploy.mjs');
-      mkdirSync(join(item.repository, 'scripts'));
+      mkdirSync(join(item.repository, 'scripts', 'lib'), { recursive: true });
       cpSync(new URL('../scripts/local-plugin-deploy.mjs', import.meta.url), cli);
+      cpSync(new URL('../scripts/lib/desktop-host.mjs', import.meta.url), join(item.repository, 'scripts/lib/desktop-host.mjs'));
       symlinkSync(fileURLToPath(new URL('../node_modules', import.meta.url)), join(item.repository, 'node_modules'), 'dir');
       const callsPath = join(item.root, 'process-calls.jsonl');
       const preload = join(item.root, 'process-boundary.mjs');
@@ -88,6 +89,8 @@ for (const full of [false, true]) {
         assert.equal(existsSync(destination), false);
       } else {
         assert.equal(result.status, 0, result.stderr);
+        assert.match(result.stderr, /reload Grok Build \(formerly Cursor\)/);
+        assert.doesNotMatch(result.stderr, /\bgrok --version\b/);
         const report = JSON.parse(result.stdout);
         assert.deepEqual(report.selected_hosts, ['cursor']);
         assert.equal(readFileSync(join(destination, 'payload.txt'), 'utf8'), 'first\n');

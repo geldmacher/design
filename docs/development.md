@@ -21,15 +21,15 @@ Keep the [main README](../README.md) focused on the benefit, installation, and a
 Two documentation surfaces are generated:
 
 - For `docs/commands.md`, edit the first-party explanations in `scripts/build-command-reference.mjs`, then run `npm run build:commands`. The command inventory comes from pinned Impeccable; update it only through the maintenance workflow.
-- For Cursor, Codex, and OpenCode package READMEs, edit `packageReadme(host)` in `scripts/build-plugin-targets.mjs`, then run `npm run build:targets`.
+- For Grok Build, Codex, and OpenCode package READMEs, edit `packageReadme(host)` in `scripts/build-plugin-targets.mjs`, then run `npm run build:targets`.
 
 The release packages include `docs/installation.md`. Keep its local links valid inside the package as well as in this repository.
 
 ### Upstream updates and releases
 
-Impeccable is reproducibly pinned; see [upstream provenance](../upstream/README.md) and the [maintainer workflow](impeccable-maintenance.md). Runtime verification is documented separately for [Cursor](runtime-smoke.md) and [Codex](codex-runtime-smoke.md). Repository checks and isolated target simulations do not prove real client discovery, hook trust, Marketplace behavior, or publication.
+Impeccable is reproducibly pinned; see [upstream provenance](../upstream/README.md) and the [maintainer workflow](impeccable-maintenance.md). Runtime verification is documented separately for [Grok Build](runtime-smoke.md) and [Codex](codex-runtime-smoke.md). Repository checks and isolated target simulations do not prove real client discovery, hook trust, Marketplace behavior, or publication.
 
-In this source checkout, invoke `$update-impeccable` in Codex or `/update-impeccable` in Cursor to update the bundled skill to the latest stable Impeccable release. One invocation authorizes checking, preparing, reviewing, and applying a verified candidate without another confirmation, followed by the repository gates. This source-only maintainer skill preserves unrelated local changes and stops on conflicting update paths or failed verification. It does not install the plugin into a host, commit, push, or publish. See [Impeccable maintenance](impeccable-maintenance.md) for the complete flow and failure states.
+In this source checkout, invoke `$update-impeccable` in Codex or `/update-impeccable` in Grok Build to update the bundled skill to the latest stable Impeccable release. One invocation authorizes checking, preparing, reviewing, and applying a verified candidate without another confirmation, followed by the repository gates. This source-only maintainer skill preserves unrelated local changes and stops on conflicting update paths or failed verification. It does not install the plugin into a host, commit, push, or publish. See [Impeccable maintenance](impeccable-maintenance.md) for the complete flow and failure states.
 
 For `$release-plugin` or `/release-plugin`, follow the [Release Plugin skill](../.agents/skills/release-plugin/SKILL.md), the authority for version selection, preparation, publication, and retry boundaries. [GitHub Release validation](release-validation.md) describes the script and its evidence.
 
@@ -46,7 +46,7 @@ One source checkout produces four deterministic packages:
 | Target | Package | Portable or native behavior |
 | --- | --- | --- |
 | Agent Plugins v1 | `.build/plugins/agent-plugin/geldmacher-design` | Standard `plugin.json` plus the `design` and `impeccable` skills; no MCP, registered/native hook integration, or native agents |
-| Cursor | `.build/plugins/cursor/geldmacher-design` | `/design`, `/impeccable`, pre-write hook, and native agents |
+| Grok Build | `.build/plugins/cursor/geldmacher-design` | `/design`, `/impeccable`, pre-write hook, and native agents |
 | Codex | `.build/plugins/codex/geldmacher-design` | `$design`, `$impeccable`, PostToolUse/Stop hook, and inherited generic subagents |
 | OpenCode 2.1.2 | `.build/plugins/opencode/geldmacher-design` | `/design` and `@design`, explicit `/impeccable` and `/motion`, no hook adapter |
 
@@ -58,7 +58,7 @@ Keep a Git checkout as the canonical source and deploy generated host copies fro
 
 ### Requirements and clone
 
-Install Git, Node.js 22 or newer, and npm. The selected host must also be installed: Cursor for a Cursor deployment, or the Codex CLI with plugin support for a Codex deployment.
+Install Git, Node.js 22 or newer, and npm. The selected host must also be installed: Grok Build for a Grok Build deployment (`Grok Build.app` or `Cursor.app` on macOS, or the `cursor` command), or the Codex CLI with plugin support for a Codex deployment.
 
 ```bash
 mkdir -p ~/src/geldmacher-plugins
@@ -75,10 +75,10 @@ Choose one host or deploy all of them:
 
 | Target | Preview without changing host state | Install or update |
 | --- | --- | --- |
-| Cursor only | `npm run deploy:local -- --dry-run --cursor-only` | `npm run deploy:local -- --cursor-only` |
+| Grok Build only | `npm run deploy:local -- --dry-run --cursor-only` | `npm run deploy:local -- --cursor-only` |
 | Codex only | `npm run deploy:local -- --dry-run --codex-only` | `npm run deploy:local -- --codex-only` |
 | OpenCode only | `npm run deploy:local -- --dry-run --opencode-only` | `npm run deploy:local -- --opencode-only` |
-| Cursor, Codex, and OpenCode | `npm run deploy:local -- --dry-run` | `npm run deploy:local` |
+| Grok Build, Codex, and OpenCode | `npm run deploy:local -- --dry-run` | `npm run deploy:local` |
 
 OpenCode configuration and commands are shared. Merge only this plugin's entries and preserve all unrelated settings, skill paths, and commands. If a write of `opencode.json` or one of Design's command files fails in the same run, deploy rewrites the original text from memory and does not copy it to disk. `npm run deploy:uninstall` removes only Design's skills entries, its own command files, and its OpenCode package.
 
@@ -86,13 +86,13 @@ OpenCode configuration and commands are shared. Merge only this plugin's entries
 
 The deploy command builds and validates the packages, but deploys only the native bundles under `.build/plugins/{cursor,codex,opencode}/geldmacher-design`. It stages each selected bundle beside its destination, validates that copy, then removes the previous directory and moves the new one into place:
 
-- Cursor: `~/.cursor/plugins/local/geldmacher-design`
+- Grok Build: `~/.cursor/plugins/local/geldmacher-design`
 - Codex source: `~/.codex/plugins/geldmacher-design`
 - OpenCode source: `~/.config/opencode/geldmacher-design`
 
 Every installed copy contains a `.local-deploy.json` receipt with its content-derived local version, Git revision, dirty status, source path, and deployment time. Dirty checkouts are allowed and explicitly recorded. For Codex, the command also creates or updates only this plugin's entry in the `personal` Marketplace and refreshes the verified Codex cache with `codex plugin add geldmacher-design@personal --json`. Do not delete Codex caches manually.
 
-After installation or an update, reload Cursor before testing its plugin surface, start a new Codex task before testing Codex discovery, and start a new OpenCode session before testing OpenCode discovery. Review changed hooks manually before granting trust. The deploy command does not restart a host or grant hook trust. OpenCode has no Design hook adapter. See the [Cursor plugin documentation](https://cursor.com/docs/plugins) and OpenAI's [local plugin documentation](https://developers.openai.com/plugins/build/plugins).
+After installation or an update, reload Grok Build before testing its plugin surface, start a new Codex task before testing Codex discovery, and start a new OpenCode session before testing OpenCode discovery. Review changed hooks manually before granting trust. The deploy command does not restart a host or grant hook trust. OpenCode has no Design hook adapter. See the [Grok Build plugin documentation](https://docs.grok.com/build/agents-window/plugins) and OpenAI's [local plugin documentation](https://developers.openai.com/plugins/build/plugins).
 
 ### Update from the origin repository
 

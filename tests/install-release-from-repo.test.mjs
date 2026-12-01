@@ -6,7 +6,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import test from "node:test";
 import YAML from "yaml";
-import { installRelease, parseInstallArguments, REPOSITORY, validateRelease } from "../scripts/install-release-from-repo.mjs";
+import { checkInstallPrerequisites, installRelease, parseInstallArguments, REPOSITORY, validateRelease } from "../scripts/install-release-from-repo.mjs";
+import { desktopTrustNextAction, macosDesktopAppCandidates } from "../scripts/lib/desktop-host.mjs";
 
 const repositoryRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const plugin = "geldmacher-design";
@@ -109,9 +110,10 @@ function fixture(t, { seedRelease = true } = {}) {
   command("git", ["config", "commit.gpgsign", "false"], { cwd: root, env });
   command("git", ["remote", "add", "origin", REPOSITORY], { cwd: root, env });
   writeFileSync(join(root, ".gitignore"), "node_modules/\n.build/\n");
-  mkdirSync(join(root, "scripts"));
+  mkdirSync(join(root, "scripts", "lib"), { recursive: true });
   cpSync(join(repositoryRoot, "scripts/local-plugin-deploy.mjs"), join(root, "scripts/local-plugin-deploy.mjs"));
   cpSync(join(repositoryRoot, "scripts/install-release-from-repo.mjs"), join(root, "scripts/install-release-from-repo.mjs"));
+  cpSync(join(repositoryRoot, "scripts/lib/desktop-host.mjs"), join(root, "scripts/lib/desktop-host.mjs"));
   writeFileSync(join(root, "scripts", "build-plugin-targets.mjs"), builder);
   const item = { directory, root, home, env, statePath, calls: [], events: [] };
   item.cut = (version, payload = version) => {
@@ -164,7 +166,70 @@ test("CLI requires exactly one explicit supported host", () => {
   assert.deepEqual(parseInstallArguments(["--codex-only", "--dry-run"]), { host: "codex", dryRun: true });
   assert.deepEqual(parseInstallArguments(["--cursor-only"]), { host: "cursor", dryRun: false });
   assert.deepEqual(parseInstallArguments(["--opencode-only", "--dry-run"]), { host: "opencode", dryRun: true });
-  for (const args of [[], ["--both"], ["--codex-only", "--cursor-only"], ["--opencode-only", "--cursor-only"], ["--cursor-only", "--version", "main"]]) assert.throws(() => parseInstallArguments(args));
+  for (const args of [[], ["--both"], ["--codex-only", "--cursor-only"], ["--opencode-only", "--cursor-only"], ["--cursor-only", "--version", "main"], ["--grok-only"]]) assert.throws(() => parseInstallArguments(args));
+});
+
+test("macOS Grok Build.app and Cursor.app each satisfy the desktop prerequisite", (t) => {
+  const item = fixture(t);
+  const home = "/Users/dev";
+  for (const app of macosDesktopAppCandidates(home)) {
+    item.calls.length = 0;
+    checkInstallPrerequisites({
+      root: item.root, host: "cursor", env: item.env, execute: item.execute,
+      platform: "darwin", desktopHome: home, exists: (candidate) => candidate === app,
+    });
+    assert.equal(item.calls.some((call) => call.binary === "cursor" || call.binary === "grok"), false, app);
+  }
+});
+
+test("a missing macOS app uses the cursor command and never the grok terminal UI", (t) => {
+  const item = fixture(t);
+  const probed = [];
+  const execute = (binary, args, options) => {
+    if (binary === "grok" || binary === "cursor") {
+      probed.push([binary, args]);
+      if (binary !== "cursor") throw new Error(`${binary} must not be probed`);
+      return "cursor 1.0.0";
+    }
+    return item.execute(binary, args, options);
+  };
+  checkInstallPrerequisites({
+    root: item.root, host: "cursor", env: item.env, execute,
+    platform: "darwin", desktopHome: "/Users/dev", exists: () => false,
+  });
+  assert.deepEqual(probed, [["cursor", ["--version"]]]);
+});
+
+test("linux ignores application bundles and requires the cursor command", (t) => {
+  const item = fixture(t);
+  let looked = false;
+  checkInstallPrerequisites({
+    root: item.root, host: "cursor", env: item.env, execute: item.execute,
+    platform: "linux", desktopHome: "/home/dev", exists: () => { looked = true; return true; },
+  });
+  assert.equal(looked, false);
+  assert.ok(item.calls.some((call) => call.binary === "cursor" && call.args[0] === "--version"));
+  assert.equal(item.calls.some((call) => call.binary === "grok"), false);
+});
+
+test("a missing desktop editor names both app bundles and the cursor command", (t) => {
+  const item = fixture(t);
+  const execute = (binary, args, options) => {
+    if (binary === "cursor") throw new Error("cursor --version failed (127): not found");
+    return item.execute(binary, args, options);
+  };
+  assert.throws(() => checkInstallPrerequisites({
+    root: item.root, host: "cursor", env: item.env, execute,
+    platform: "darwin", desktopHome: "/Users/dev", exists: () => false,
+  }), (error) => {
+    for (const bundle of ["/Applications/Grok Build.app", "/Applications/Cursor.app", "/Users/dev/Applications/Grok Build.app", "/Users/dev/Applications/Cursor.app"]) {
+      assert.ok(error.message.includes(bundle), bundle);
+    }
+    assert.match(error.message, /cursor --version/);
+    assert.match(error.message, /grok terminal UI/);
+    assert.match(error.message, /not found/);
+    return true;
+  });
 });
 
 for (const host of ["cursor", "codex", "opencode"]) {
@@ -225,6 +290,7 @@ test("first installation pins the tag and preserves staged, unstaged and untrack
   assert.equal(result.release.commit, item.commit);
   assert.equal(result.installed.no_op, false);
   assert.equal(result.verification.current, true);
+  assert.equal(result.next_action, desktopTrustNextAction());
   assert.equal(readFileSync(target(item, "cursor"), "utf8"), "1.0.0");
   assert.equal(command("git", ["status", "--porcelain=v1"], { cwd: item.root }), before);
   assert.equal(command("git", ["show", ":payload.txt"], { cwd: item.root }), "staged local work");

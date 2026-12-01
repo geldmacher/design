@@ -1,6 +1,6 @@
 # Shared fresh-host smoke
 
-Use this procedure together with the [Cursor entry](runtime-smoke.md) or [Codex entry](codex-runtime-smoke.md). These are separately commissioned manual trials; the repository gate does not install, activate, or exercise an editor.
+Use this procedure together with the [Grok Build entry](runtime-smoke.md) or [Codex entry](codex-runtime-smoke.md). These are separately commissioned manual trials; the repository gate does not install, activate, or exercise an editor.
 
 ## Preparation and evidence
 
@@ -12,14 +12,14 @@ Complete the host entry's discovery steps, then run the shared sections in order
 
 | Host | Design invocation | Impeccable invocation | Host hook manifest |
 | --- | --- | --- | --- |
-| Cursor | `/design` | `/impeccable` | `.cursor/hooks.json` |
+| Grok Build | `/design` | `/impeccable` | `.cursor/hooks.json` |
 | Codex | `$design` | `$impeccable` | `.codex/hooks.json` |
 
 Below, command suffixes such as `detect -- src/Card.jsx` follow the selected Design invocation. Keep hooks disabled until the configuration section. Record file contents before and after each read-only journey.
 
 ## Skill selection
 
-Run each case in a fresh task on a disposable copy so a previously loaded skill cannot influence selection. Use the same cases for Cursor and Codex. Repeat natural-language cases in English and German, retaining the exact prompts and translations with the evidence. Record the exact prompt, host/model version, installed package hash, task identity, selected skill and the actual loaded `SKILL.md` path. Inspect skill-load/tool evidence rather than relying only on the assistant's claim. Missing load evidence is unverified.
+Run each case in a fresh task on a disposable copy so a previously loaded skill cannot influence selection. Use the same cases for Grok Build and Codex. Repeat natural-language cases in English and German, retaining the exact prompts and translations with the evidence. Record the exact prompt, host/model version, installed package hash, task identity, selected skill and the actual loaded `SKILL.md` path. Inspect skill-load/tool evidence rather than relying only on the assistant's claim. Missing load evidence is unverified.
 
 | Request | Expected selection and boundary |
 | --- | --- |
