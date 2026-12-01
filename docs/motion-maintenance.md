@@ -53,4 +53,4 @@ Optionally add `--source /absolute/path/to/extracted-commit` to verify imported 
 
 ## Evidence boundaries
 
-The existing [project verifier](../.agents/skills/verify-impeccable-engine/SKILL.md) covers import, rollback, packaging and offline CLI observations. Contract scenarios check what the skill tells an agent to do with representative MCP responses; they are not model behavior tests. Fresh [Cursor](runtime-smoke.md) and [Codex](codex-runtime-smoke.md) tasks are needed for skill selection, connection and live scope adherence after separately authorized installation.
+The existing [project verifier](../.agents/skills/verify-impeccable-engine/SKILL.md) covers import, rollback, packaging and offline CLI observations. Contract scenarios check what the skill tells an agent to do with representative MCP responses; they are not model behavior tests. Fresh [Grok Build](runtime-smoke.md) and [Codex](codex-runtime-smoke.md) tasks are needed for skill selection, connection and live scope adherence after separately authorized installation.

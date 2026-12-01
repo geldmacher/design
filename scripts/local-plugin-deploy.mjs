@@ -21,6 +21,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { applyEdits, createScanner, findNodeAtLocation, parse as parseJsonc, parseTree, SyntaxKind } from "jsonc-parser";
+import { desktopReloadInstruction } from "./lib/desktop-host.mjs";
 
 export const RECEIPT_NAME = ".local-deploy.json";
 export const HOSTS = ["cursor", "codex", "opencode"];
@@ -1170,7 +1171,7 @@ async function main() {
     const changedHooks = Object.keys(result.targets).filter((host) => result.targets[host].hooks_changed);
     if (changedHooks.length) process.stderr.write(`Manual hook trust review required for: ${changedHooks.join(", ")}\n`);
     const nextSteps = [];
-    if (hosts.includes("cursor")) nextSteps.push("reload Cursor");
+    if (hosts.includes("cursor")) nextSteps.push(desktopReloadInstruction());
     if (hosts.includes("codex")) nextSteps.push("start a new Codex task");
     if (hosts.includes("opencode")) nextSteps.push("start a new OpenCode session");
     process.stderr.write(`${nextSteps.join(" and ")}; hosts were not restarted automatically.\n`);

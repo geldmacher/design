@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileS
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { desktopTrustNextAction, requireDesktopEditor } from "./lib/desktop-host.mjs";
 
 const scriptPath = fileURLToPath(import.meta.url);
 const repositoryRoot = dirname(dirname(scriptPath));
@@ -75,9 +76,14 @@ function assertIdentity(root, version) {
   }
 }
 
-function preflight({ root, host, env, execute }) {
+export function checkInstallPrerequisites({
+  root, host, env, execute,
+  platform = process.platform,
+  desktopHome = homedir(),
+  exists = existsSync,
+}) {
   if (Number(process.versions.node.split(".")[0]) < 22) throw new Error("Node.js 22 or newer is required.");
-  if (!["darwin", "linux"].includes(process.platform)) {
+  if (!["darwin", "linux"].includes(platform)) {
     throw new Error("This repository installer supports macOS and Linux. Use docs/installation.md for other platforms.");
   }
   assertIdentity(root);
@@ -95,8 +101,7 @@ function preflight({ root, host, env, execute }) {
     const help = execute(env.CODEX_BIN || "codex", ["plugin", "add", "--help"], { cwd: root, env });
     if (!help.includes("--json")) throw new Error("The Codex CLI must support codex plugin add --json.");
   } else if (host === "cursor") {
-    const appAvailable = process.platform === "darwin" && ["/Applications/Cursor.app", join(homedir(), "Applications", "Cursor.app")].some(existsSync);
-    if (!appAvailable) execute("cursor", ["--version"], { cwd: root, env });
+    requireDesktopEditor({ platform, home: desktopHome, exists, execute, cwd: root, env });
   }
 }
 
@@ -104,13 +109,14 @@ function preflight({ root, host, env, execute }) {
 export async function installRelease({
   root = repositoryRoot, host, dryRun = false,
   home = process.env.LOCAL_PLUGIN_HOME || homedir(), env = process.env,
+  platform = process.platform, desktopHome = homedir(), exists = existsSync,
   // Boundaries are injectable for isolated repository tests, never CLI switches.
-  execute = run, resolveRelease = latestRelease, checkPrerequisites = preflight,
+  execute = run, resolveRelease = latestRelease, checkPrerequisites = checkInstallPrerequisites,
   deploy, status,
   temporaryRoot = tmpdir(), report = (value) => process.stdout.write(`${JSON.stringify(value, null, 2)}\n`),
 } = {}) {
   if (!["cursor", "codex", "opencode"].includes(host)) throw new Error("Select a supported host: cursor, codex, or opencode.");
-  checkPrerequisites({ root, host, env, execute });
+  checkPrerequisites({ root, host, env, execute, platform, desktopHome, exists });
   const release = validateRelease(await resolveRelease());
   const workspace = mkdtempSync(join(temporaryRoot, "design-release-install-"));
   const source = join(workspace, "source");
@@ -177,7 +183,7 @@ export async function installRelease({
     const result = {
       release, installed, verification: verified, dry_run: false,
       activation: "not-tested",
-      next_action: installed.no_op ? "none" : host === "cursor" ? "Reload Cursor and review changed hook trust." : host === "opencode" ? "Start a new OpenCode session." : "Start a new Codex task and review changed hook trust.",
+      next_action: installed.no_op ? "none" : host === "cursor" ? desktopTrustNextAction() : host === "opencode" ? "Start a new OpenCode session." : "Start a new Codex task and review changed hook trust.",
       workspace_removed: true,
     };
     rmSync(workspace, { recursive: true });

@@ -443,8 +443,8 @@ export function projectNativeSkill(text, host, allowImplicit) {
       throw new Error("Design host markers must occur exactly once in order.");
     }
     const contract = host === "opencode"
-      ? "This package targets OpenCode 2.1.2. Set `<host>` to `opencode` and pass `IMPECCABLE_HOST=opencode` when running the bundled Impeccable launcher, including after automatic skill selection. Invoke this skill with `/design` or `@design`. This package does not install a hook adapter; report hooks as unavailable and do not write Claude, Cursor, or Codex hook files."
-      : `This package targets ${host === "cursor" ? "Cursor" : "Codex"}. Set \`<host>\` to \`${host}\` and pass \`IMPECCABLE_HOST=${host}\` when running the bundled Impeccable launcher, including after automatic skill selection.`;
+      ? "This package targets OpenCode 2.1.2. Set `<host>` to `opencode` and pass `IMPECCABLE_HOST=opencode` when running the bundled Impeccable launcher, including after automatic skill selection. Invoke this skill with `/design` or `@design`. This package does not install a hook adapter; report hooks as unavailable and do not write Claude, `.cursor`, or Codex hook files."
+      : `This package targets ${host === "cursor" ? "Grok Build (formerly Cursor)" : "Codex"}. Set \`<host>\` to \`${host}\` and pass \`IMPECCABLE_HOST=${host}\` when running the bundled Impeccable launcher, including after automatic skill selection.`;
     text = replaceRequired(text, `${start}\n## Host contract\n`, `${start}\n## Host contract\n\n${contract}`, "native Design host");
   }
   return text;
@@ -719,7 +719,7 @@ function validateOpenCode(destination, version) {
 
 function packageReadme(host) {
   const invocation = host === "opencode" ? "/design" : host === "cursor" ? "/design" : "$design";
-  const editor = host === "opencode" ? "OpenCode" : host === "cursor" ? "Cursor" : "Codex";
+  const editor = host === "opencode" ? "OpenCode" : host === "cursor" ? "Grok Build (formerly Cursor)" : "Codex";
   return [
     "# Design",
     "",
@@ -753,7 +753,7 @@ function packageReadme(host) {
     `Follow the [release ZIP instructions](docs/installation.md#install-from-a-github-release) to verify your download, then complete the ${editor} installation step. Node.js 22+ is required by the plugin.`,
     "",
     host === "cursor"
-      ? "After installation, reload Cursor and review changed hook permissions before granting trust."
+      ? "After installation, reload Grok Build (formerly Cursor) and review changed hook permissions before granting trust. Fresh macOS installs live in `Grok Build.app`; updated installs remain `Cursor.app`. Plugin files stay under `~/.cursor/plugins/local/`."
       : host === "opencode"
         ? "After installation, start a new OpenCode 2.1.2 session. `/design` and `@design` load the same skill. This package does not install a hook adapter."
         : "After installation, refresh the Marketplace entry as described in the guide, review any trust request, and start a new Codex task.",

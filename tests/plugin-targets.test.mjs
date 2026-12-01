@@ -214,6 +214,14 @@ test("deterministic target allowlists isolate the portable package and native ad
       assert.equal(existsSync(join(target, "README.md")), true, `${host} release package is missing its compact README`);
       assert.equal(existsSync(join(target, "docs", "installation.md")), true, `${host} release package is missing installation guidance`);
       assert.match(readFileSync(join(target, "README.md"), "utf8"), /docs\/installation\.md/);
+      if (host === "cursor") {
+        const readme = readFileSync(join(target, "README.md"), "utf8");
+        assert.match(readme, /Grok Build \(formerly Cursor\)/);
+        assert.match(readme, /Grok Build\.app/);
+        assert.match(readme, /Cursor\.app/);
+        assert.match(readme, /~\/\.cursor\/plugins\/local\//);
+        assert.doesNotMatch(readme, /~\/\.grok\/plugins/);
+      }
       for (const sourceOnly of [
         ".agents/skills/release-plugin",
         ".agents/skills/install-new-release-from-repo",
@@ -244,7 +252,7 @@ test("deterministic target allowlists isolate the portable package and native ad
         if (name === "design") {
           const hostLines = normalized.match(/^This package targets .*$/gm);
           assert.equal(hostLines?.length, 1);
-          assert.ok(hostLines[0].includes(host === "cursor" ? "Cursor" : "Codex"));
+          assert.ok(hostLines[0].includes(host === "cursor" ? "Grok Build (formerly Cursor)" : "Codex"));
           assert.ok(hostLines[0].includes(`\`<host>\` to \`${host}\``));
           assert.ok(hostLines[0].includes(`IMPECCABLE_HOST=${host}`));
           normalized = normalized.replace(`\n${hostLines[0]}`, "");

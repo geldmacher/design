@@ -28,7 +28,7 @@ These guides are for working on the plugin itself. You do not need them to use i
 | Add a bundled capability | [Extension architecture](extensions.md) |
 | Update the pinned Impeccable toolkit | [Impeccable maintenance](impeccable-maintenance.md) |
 | Update Motion or check its free service boundaries | [Motion maintenance](motion-maintenance.md) |
-| Verify behavior in a real editor | [Cursor smoke test](runtime-smoke.md) or [Codex smoke test](codex-runtime-smoke.md), with [shared test steps](runtime-smoke-common.md) |
+| Verify behavior in a real editor | [Grok Build smoke test](runtime-smoke.md) or [Codex smoke test](codex-runtime-smoke.md), with [shared test steps](runtime-smoke-common.md) |
 | Prepare and verify a release | [Release checklist](release-checklist.md) and [release validation](release-validation.md) |
 
 Repository checks, installation, behavior in a fresh editor task, and publication each need their own evidence. The maintainer guides explain what each check establishes.

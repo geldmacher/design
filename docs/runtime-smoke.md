@@ -1,6 +1,6 @@
-# Fresh Cursor runtime smoke
+# Fresh Grok Build runtime smoke
 
-Follow the [shared preparation and journeys](runtime-smoke-common.md), with the Cursor discovery and adapter checks below. This manual trial proves only the recorded Cursor behavior; it does not publish the plugin or establish untested host versions.
+Follow the [shared preparation and journeys](runtime-smoke-common.md), with the Grok Build discovery and adapter checks below. Grok Build is the desktop editor formerly called Cursor. Its host key remains `cursor`, and this trial still uses `/design`, `${CURSOR_PLUGIN_ROOT}`, and `.cursor/hooks.json`. This manual trial proves only the recorded Grok Build behavior; it does not publish the plugin or establish untested host versions.
 
 ## Discovery
 
@@ -12,8 +12,8 @@ Follow the [shared preparation and journeys](runtime-smoke-common.md), with the 
 
 ## Pre-write enforcement
 
-1. Complete the [activation handoff](runtime-smoke-common.md#activation-handoff-to-host-adapter-checks) in this adapter test project, including confirmed checks and an enabled status read-back. Then write a clean UI component. Cursor must allow it.
-2. Propose the [shared `side-tab` fixture](runtime-smoke-common.md#detector-and-native-engine) as a new HTML file. Cursor must deny the write before it lands.
+1. Complete the [activation handoff](runtime-smoke-common.md#activation-handoff-to-host-adapter-checks) in this adapter test project, including confirmed checks and an enabled status read-back. Then write a clean UI component. Grok Build must allow it.
+2. Propose the [shared `side-tab` fixture](runtime-smoke-common.md#detector-and-native-engine) as a new HTML file. Grok Build must deny the write before it lands.
 3. Edit `README.md`; it must be unaffected. Follow the shared handoff's deactivation step, verify disabled status in this same project, and confirm the UI fixture can be written.
 4. Repeat activation and deactivation. The original `.cursor/hooks.json` hash or absence must remain unchanged, without a second registration.
 

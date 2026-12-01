@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Recognize the Grok Build desktop app, formerly Cursor. On macOS the release installer accepts `Grok Build.app` or `Cursor.app` in `/Applications` or the user Applications folder, and otherwise the `cursor` command. Reload hints and installation guidance use the Grok Build name. The `cursor` host key, `.cursor-plugin/`, `~/.cursor/plugins/local/`, `${CURSOR_PLUGIN_ROOT}`, and `preToolUse` are unchanged. The `grok` terminal UI is not a desktop install target.
+
 ## 0.29.1
 
 - Update bundled Impeccable to skill 4.12.1 and native engine 0.1.33. An upload names the repository by its own name and does not send the folder it sits in. Each upload rechecks its own switch before the request, a prototype uses the prototypes switch, and signing out clears the switches under the lock that off waits on. Turning a kind off still waits for an upload of that kind already in flight. A telemetry opt-out still beats an on switch. Design keeps its Cursor pre-write denial hook. Every bundled engine run still sets `IMPECCABLE_NO_TELEMETRY=1`, `IMPECCABLE_NO_TASTE=1`, and `IMPECCABLE_NO_SWITCH_SYNC=1`. `uploads` and the other account commands stay refused before the engine starts.

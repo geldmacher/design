@@ -9,26 +9,29 @@ Install Design from a **published GitHub Release**. Choose manual installation o
 
 Design requires **Node.js 22+**. Installation makes the plugin available to your editor; automatic UI checks remain off until you explicitly enable them in a project.
 
+Grok Build Desktop is the editor formerly called Cursor. The desktop package still uses the `cursor` host key, `.cursor-plugin/plugin.json`, `~/.cursor/plugins/local/`, `${CURSOR_PLUGIN_ROOT}`, and the `cursor` command. Hooks still use `preToolUse`. Fresh macOS installs use `Grok Build.app`. Installs updated from Cursor remain `Cursor.app`. The `grok` terminal UI uses its own plugin location.
+
 Motion's local guidance is included. For online documentation and free examples, follow the [Motion host setup](#bundled-free-motion-documentation) after installation.
 
 ## Ask your agent to install
 
-Copy this prompt into your Cursor, Codex, or OpenCode agent:
+Copy this prompt into your Grok Build Desktop, Codex, or OpenCode agent:
 
 ```text
 Install the latest stable GitHub Release of geldmacher/design for this editor.
+If this session is in the grok terminal UI, ask me to choose a supported editor.
 Read https://github.com/geldmacher/design/blob/main/docs/installation.md and check
 the release installer prerequisites. Use an existing Design source checkout or
 clone https://github.com/geldmacher/design.git into a normal source directory,
 outside the plugin installation directories. Open that checkout and invoke
-/install-new-release-from-repo for Cursor, $install-new-release-from-repo for
-Codex, or npm run install:release -- --opencode-only for OpenCode 2.1.2,
+/install-new-release-from-repo for Grok Build Desktop, $install-new-release-from-repo
+for Codex, or npm run install:release -- --opencode-only for OpenCode 2.1.2,
 targeting only this editor. If the skill cannot be discovered, run the
 matching release installer command from the guide. Report the release, installed
 version, verification result, and remaining activation steps.
 ```
 
-The [release installer workflow](#release-installer-for-agent-assisted-installation) below contains the prerequisites and exact commands. Its skill is available only in the source checkout, not in the installed plugin. If the destination is not clear from your agent's editor, name Cursor, Codex, or OpenCode in the prompt. To inspect without installing, request a **preview**.
+The [release installer workflow](#release-installer-for-agent-assisted-installation) below contains the prerequisites and exact commands. Its skill is available only in the source checkout, not in the installed plugin. If the destination is not clear from your agent's editor, name Grok Build Desktop, Codex, or OpenCode in the prompt. To inspect without installing, request a **preview**.
 
 ## Update an existing installation
 
@@ -37,7 +40,7 @@ The [release installer workflow](#release-installer-for-agent-assisted-installat
 1. Download the ZIP for your editor, `SHA256SUMS`, and `provenance.json` from the [latest stable release](https://github.com/geldmacher/design/releases/latest).
 2. Follow the [verification steps](#2-verify-the-downloads), just as for the first installation.
 3. Replace the installed directory with the complete verified package; never merge files from different releases. Do not keep a copy of the previous directory.
-4. Follow the [Cursor](#3a-install-the-cursor-archive), [Codex](#3b-install-the-codex-archive), or [OpenCode](#3c-install-the-opencode-archive) activation steps again, including Codex Marketplace/cache refresh when applicable.
+4. Follow the [Grok Build](#3a-install-the-grok-build-archive), [Codex](#3b-install-the-codex-archive), or [OpenCode](#3c-install-the-opencode-archive) activation steps again, including Codex Marketplace/cache refresh when applicable.
 
 To roll back, install an older GitHub release: download and verify that release, then repeat the same replacement and activation steps. `npm run install:release` installs the latest stable release and does not select an older tag.
 
@@ -47,7 +50,7 @@ The existing **install-new-release-from-repo** skill handles updates as well as 
 
 | Editor | Update to the latest stable release | Preview only |
 | --- | --- | --- |
-| Cursor | `/install-new-release-from-repo` | `/install-new-release-from-repo preview` |
+| Grok Build Desktop | `/install-new-release-from-repo` | `/install-new-release-from-repo preview` |
 | Codex | `$install-new-release-from-repo` | `$install-new-release-from-repo preview` |
 | OpenCode | `npm run install:release -- --opencode-only` from the source checkout | add `--dry-run` |
 
@@ -55,24 +58,25 @@ Or copy this prompt into your agent:
 
 ```text
 Update Design to the latest stable GitHub Release for this editor.
+If this session is in the grok terminal UI, ask me to choose a supported editor.
 Read https://github.com/geldmacher/design/blob/main/docs/installation.md. Use the
 existing Design source checkout or prepare one as described there, then invoke
-/install-new-release-from-repo for Cursor, $install-new-release-from-repo for
-Codex, or npm run install:release -- --opencode-only for OpenCode. If the skill
+/install-new-release-from-repo for Grok Build Desktop, $install-new-release-from-repo
+for Codex, or npm run install:release -- --opencode-only for OpenCode. If the skill
 cannot be discovered, use the matching release installer command. Report whether
 anything changed, the installed version, verification result, and any remaining
 activation steps.
 ```
 
-Each invocation resolves the latest stable release. If installed content already matches, the installer verifies it and makes no changes. Otherwise, reload Cursor, start a new Codex task, or start a new OpenCode session after the update and review changed hook permissions where that host has a hook adapter. The installer handles Codex cache verification. You can also rerun the [terminal install command](#3-install-for-one-editor) yourself.
+Each invocation resolves the latest stable release. If installed content already matches, the installer verifies it and makes no changes. Otherwise, reload Grok Build, start a new Codex task, or start a new OpenCode session after the update and review changed hook permissions where that host has a hook adapter. The installer handles Codex cache verification. You can also rerun the [terminal install command](#3-install-for-one-editor) yourself.
 
 ## Install from a GitHub Release
 
-Use this manual path on macOS, Linux, or Windows. You need Node.js 22+ and Cursor, Codex, or OpenCode 2.1.2. A source checkout, Git, and npm are not needed for the ZIP path. Download the matching package, verify its files, then install it for your editor.
+Use this manual path on macOS, Linux, or Windows. You need Node.js 22+ and Grok Build (formerly Cursor), Codex, or OpenCode 2.1.2. A source checkout, Git, and npm are not needed for the ZIP path. Download the matching package, verify its files, then install it for your editor.
 
 ### 1. Download the package and verification files
 
-Each Design GitHub Release contains separate packages for Cursor, Codex, and OpenCode. From the [latest GitHub Release](https://github.com/geldmacher/design/releases/latest), download the ZIP for your editor, `SHA256SUMS`, and `provenance.json` into the same directory. For an older version, use that version's release page and matching verification files. Releases that predate OpenCode use provenance schema 1 and list only Cursor and Codex. Current releases use schema 2 and add OpenCode without changing the Cursor or Codex target records.
+Each Design GitHub Release contains separate packages for Grok Build, Codex, and OpenCode. From the [latest GitHub Release](https://github.com/geldmacher/design/releases/latest), download the ZIP for your editor, `SHA256SUMS`, and `provenance.json` into the same directory. For an older version, use that version's release page and matching verification files. Releases that predate OpenCode use provenance schema 1 and list only the `cursor` and `codex` targets. Current releases use schema 2 and add `opencode` without changing the `cursor` or `codex` target records. The `cursor` archive is the Grok Build desktop package.
 
 `SHA256SUMS` lists the expected file hashes, which let you check that your downloads match the release. `provenance.json` records which source commit and build produced them. Verify both the ZIP and `provenance.json` before installation.
 
@@ -137,20 +141,20 @@ foreach ($file in $files) {
 
 Each ZIP expands to exactly one top-level `geldmacher-design/` directory. The matching manifest must be directly below it:
 
-- Cursor: `geldmacher-design/.cursor-plugin/plugin.json`
+- Grok Build: `geldmacher-design/.cursor-plugin/plugin.json`
 - Codex: `geldmacher-design/.codex-plugin/plugin.json`
 - OpenCode: `geldmacher-design/.opencode-plugin/plugin.json`
 
 The directory also contains a compact `README.md` and this installation guide.
 
-### 3a. Install the Cursor archive
+### 3a. Install the Grok Build archive
 
-Install the complete extracted directory at:
+The release asset is still named `geldmacher-design-cursor-v<version>.zip`. Install the complete extracted directory at:
 
 - macOS/Linux: `~/.cursor/plugins/local/geldmacher-design`
 - Windows: `%USERPROFILE%\.cursor\plugins\local\geldmacher-design`
 
-For an update, replace the directory with the complete verified package instead of merging versions. Do not keep a copy of the previous directory. Reload Cursor, verify the installed manifest version, and review Hook Trust. To roll back, install an older verified GitHub release, reload Cursor, and repeat the same version and trust checks.
+For an update, replace the directory with the complete verified package instead of merging versions. Do not keep a copy of the previous directory. Reload Grok Build, verify the installed manifest version, and review Hook Trust. To roll back, install an older verified GitHub release, reload Grok Build, and repeat the same version and trust checks.
 
 ### 3b. Install the Codex archive
 
@@ -187,7 +191,7 @@ Place the complete extracted directory at:
 - macOS/Linux: `~/.config/opencode/geldmacher-design`
 - Windows: `%USERPROFILE%\.config\opencode\geldmacher-design`
 
-OpenCode discovers the skills when that package's `skills/` directory is listed in the global `skills` array. It loads an explicit skill with `@design`, `@impeccable`, or `@motion`. The matching files in `~/.config/opencode/commands/` provide `/design`, `/impeccable`, and `/motion`. Design is autodiscovered. Impeccable and Motion stay explicit, matching Cursor and Codex.
+OpenCode discovers the skills when that package's `skills/` directory is listed in the global `skills` array. It loads an explicit skill with `@design`, `@impeccable`, or `@motion`. The matching files in `~/.config/opencode/commands/` provide `/design`, `/impeccable`, and `/motion`. Design is autodiscovered. Impeccable and Motion stay explicit, matching Grok Build and Codex.
 
 OpenCode configuration and commands are shared. Merge only this plugin's entries and preserve all unrelated settings, skill paths, and commands. Keep originals in memory and create no backups. Roll back by installing an older GitHub release.
 
@@ -197,7 +201,7 @@ Deploy keeps the original shared text in memory. If a write of `opencode.json` o
 
 `npm run deploy:local -- --opencode-only` performs that merge and command copy. `npm run deploy:uninstall` removes only Design's skills entries, its own command files, and its OpenCode package. If a Design registration is in `opencode.jsonc`, uninstall removes only that registration and preserves the comments and unrelated settings. Start a new OpenCode session after installation. This package does not install a hook adapter.
 
-The ZIP checksum proves the downloaded bytes only. It does not prove Marketplace acceptance, cache currentness, Cursor reload, Hook Trust, OpenCode skill registration, or fresh-task activation.
+The ZIP checksum proves the downloaded bytes only. It does not prove Marketplace acceptance, cache currentness, a Grok Build reload, Hook Trust, OpenCode skill registration, or fresh-task activation.
 
 ## Release installer for agent-assisted installation
 
@@ -209,7 +213,7 @@ On macOS or Linux, the agent uses this workflow to install or update from the la
 | --- | --- |
 | Operating system | macOS or Linux. Use a release ZIP or supported Marketplace flow on Windows. |
 | Tools | Git, Node.js 22 or newer, and npm. |
-| Cursor installation | The `cursor` CLI, or `Cursor.app` in `/Applications` or your user's `Applications` folder on macOS. |
+| Grok Build installation | On macOS, any of `/Applications/Grok Build.app`, `/Applications/Cursor.app`, `~/Applications/Grok Build.app`, or `~/Applications/Cursor.app`. On macOS or Linux, `cursor --version` also qualifies, including the Linux `cursor` package. The `grok` terminal UI does not qualify. |
 | Codex installation | The Codex CLI with `plugin add --json` and `plugin list --json` support. |
 | Network access | GitHub and the npm registry. No GitHub CLI or GitHub token is needed for this public repository. |
 
@@ -236,7 +240,7 @@ Keep this checkout outside `~/.cursor/plugins/local` and `~/.codex/plugins`: the
 
 Run the matching command from the repository root. You do not need to run `npm install` first.
 
-**Cursor:**
+**Grok Build Desktop:**
 
 ```sh
 npm run install:release -- --cursor-only
@@ -262,11 +266,11 @@ npm run install:release -- --codex-only --dry-run
 
 A preview still downloads and builds the release in temporary storage. It reads installed state but changes no installed plugin files, Marketplace entries, or Codex cache.
 
-**Use the installation and update skill:** open this source checkout as a project in Cursor or Codex and use the matching command below. These are assistant requests, not terminal commands.
+**Use the installation and update skill:** open this source checkout as a project in Grok Build Desktop or Codex and use the matching command below. These are assistant requests, not terminal commands.
 
 | Editor | Install or update | Preview only |
 | --- | --- | --- |
-| Cursor | `/install-new-release-from-repo` | `/install-new-release-from-repo preview` |
+| Grok Build Desktop | `/install-new-release-from-repo` | `/install-new-release-from-repo preview` |
 | Codex | `$install-new-release-from-repo` | `$install-new-release-from-repo preview` |
 | OpenCode | `npm run install:release -- --opencode-only` from the source checkout | add `--dry-run` |
 
@@ -276,10 +280,10 @@ This skill exists only in the source checkout, not in installed packages. It use
 
 After installation:
 
-1. Reload Cursor, start a new Codex task, or start a new OpenCode session in your website or web-app project.
+1. Reload Grok Build, start a new Codex task, or start a new OpenCode session in your website or web-app project.
 2. Review any changed hook permissions before granting trust.
-3. Ask for `/design status` in Cursor or OpenCode, or `$design status` in Codex, to inspect the version and project configuration. OpenCode also accepts `@design status`.
-4. Try a request such as `$design critique the checkout page` (use `/design` in Cursor and OpenCode).
+3. Ask for `/design status` in Grok Build or OpenCode, or `$design status` in Codex, to inspect the version and project configuration. OpenCode also accepts `@design status`.
+4. Try a request such as `$design critique the checkout page` (use `/design` in Grok Build and OpenCode).
 
 The installer reports the release, installed paths, versions, and verification result. Successful installation and cache verification do not establish that the editor has loaded the new plugin; that is why the fresh-task step matters. Status describes configuration, not proof that automatic checks have run.
 
@@ -290,8 +294,8 @@ The installer reports the release, installed paths, versions, and verification r
 | Node.js is too old or a tool is missing | Install the required version or make it available on your terminal's `PATH`, then rerun the command. |
 | The repository install skill is missing | Open the source checkout, not your application project. Start a new Codex task or use the terminal command. |
 | Download or build fails | Check GitHub/npm access and read the retained error report before retrying. See [failure recovery](#recover-from-a-failed-installation). |
-| Installation succeeded, but Design is missing or appears outdated | Reload Cursor or start a new Codex task. For a manual Codex install, also refresh or reinstall its Marketplace entry and check the cached manifest version. |
-| Automatic checks do not run | They are off by default. In your application project, request `/design checks` in Cursor or `$design checks` in Codex, review its preview, and confirm if you want to enable them. |
+| Installation succeeded, but Design is missing or appears outdated | Reload Grok Build or start a new Codex task. For a manual Codex install, also refresh or reinstall its Marketplace entry and check the cached manifest version. |
+| Automatic checks do not run | They are off by default. In your application project, request `/design checks` in Grok Build or `$design checks` in Codex, review its preview, and confirm if you want to enable them. |
 
 ## What the release installer does
 
@@ -303,7 +307,7 @@ A normal invocation authorizes installation into the selected editor without a s
 
 | Editor | Installed source location |
 | --- | --- |
-| Cursor | `~/.cursor/plugins/local/geldmacher-design` |
+| Grok Build | `~/.cursor/plugins/local/geldmacher-design` |
 | Codex | `~/.codex/plugins/geldmacher-design`, registered through this plugin's entry in the `personal` Marketplace |
 | OpenCode | `~/.config/opencode/geldmacher-design`, merged into the shared `skills` array and command directory |
 
@@ -328,11 +332,11 @@ A verification failure after installation can leave the new version installed. T
 
 This is an alternative for teams that already manage GitHub Marketplace sources. For release-based installation, select a published version tag or its exact commit. A branch follows repository changes and can include unreleased work.
 
-The repository contains a Cursor Marketplace manifest at `.cursor-plugin/marketplace.json` and a Codex catalog at `.agents/plugins/marketplace.json`. Both point to this repository's plugin root; generated `.build` directories are never an import source.
+The repository contains a Grok Build Marketplace manifest at `.cursor-plugin/marketplace.json` and a Codex catalog at `.agents/plugins/marketplace.json`. Both point to this repository's plugin root; generated `.build` directories are never an import source.
 
-### Cursor
+### Grok Build
 
-For Cursor, add `https://github.com/geldmacher/design` as a team or personal Marketplace source using Cursor's repository-import flow, then select **geldmacher-design**. Reload Cursor after installation or update, inspect the installed manifest version, and review Hook Trust before enabling the plugin's hook.
+For Grok Build, add `https://github.com/geldmacher/design` as a team or personal Marketplace source using Grok Build's repository-import flow, then select **geldmacher-design**. Reload Grok Build after installation or update, inspect the installed manifest version, and review Hook Trust before enabling the plugin's hook.
 
 ### Codex
 
@@ -348,11 +352,11 @@ Pinning a version tag or commit makes rollback explicit: select the earlier Git 
 
 Use the bundled connection; there is no separate Motion AI Kit installation or `npx` setup step. The installer does not write a second project MCP configuration. Keep unrelated existing Motion installations; if duplicate tools appear, identify the provider belonging to Design before using them.
 
-### Cursor
+### Grok Build
 
-1. Install or update the native Cursor package, make sure **geldmacher-design** is enabled, and reload Cursor.
-2. Open **Customize** in the sidebar and inspect the Motion MCP server. If it is disabled, enable it. Disabled servers do not load or appear in chat. See [Cursor plugin and MCP controls](https://prod.cursor.com/docs/plugins).
-3. Allow the requested documentation search and resource reads under your normal tool permission policy. Approval behavior depends on your Cursor version and settings; see [Cursor MCP permissions](https://prod.cursor.com/help/customization/mcp).
+1. Install or update the native Grok Build package, make sure **geldmacher-design** is enabled, and reload Grok Build.
+2. Open **Customize** in the sidebar and inspect the Motion MCP server. If it is disabled, enable it. Disabled servers do not load or appear in chat. See [Grok Build plugin and MCP controls](https://docs.grok.com/build/agents-window/plugins).
+3. Allow the requested documentation search and resource reads under your normal tool permission policy. Approval behavior depends on your Grok Build version and settings; see [Grok Build MCP permissions](https://docs.grok.com/build/agents-window/help/customization/mcp).
 4. In a fresh agent task, run the connection check below with `/design motion`.
 
 ### Codex
@@ -365,7 +369,7 @@ The package already supplies the server declaration; do not add a duplicate glob
 
 ### Check the connection in a fresh task
 
-Use this read-only request in Codex; replace `$design` with `/design` in Cursor:
+Use this read-only request in Codex; replace `$design` with `/design` in Grok Build:
 
 ```text
 $design motion Search the connected Motion server for React AnimatePresence
@@ -377,7 +381,7 @@ Do not edit files, install packages or change host configuration.
 
 Successful online evidence includes an actual `search-motion-docs` call and a successful host resource read, such as a returned `motion://docs/...` resource. Example access needs its own successful `motion://examples/...` read. A search result or a resource URI alone does not establish that its contents were accessible. Tool names may carry a host-specific prefix.
 
-`/design status` in Cursor or `$design status` in Codex reports the pinned Motion version and commit plus MCP configuration. `configuration: bundled` means the package declares the server; `availability: not-checked` is expected because status is offline. Neither installation nor status establishes a live connection. The host instructions above were checked against official documentation on September 16, 2026; they are not a record of successful runtime checks in either host.
+`/design status` in Grok Build or `$design status` in Codex reports the pinned Motion version and commit plus MCP configuration. `configuration: bundled` means the package declares the server; `availability: not-checked` is expected because status is offline. Neither installation nor status establishes a live connection. The host instructions above were checked against official Grok Build and OpenAI documentation on December 1, 2026; they are not a record of successful runtime checks in either host.
 
 ### If online Motion is unavailable
 
