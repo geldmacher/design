@@ -9,28 +9,29 @@ Install Design from a **published GitHub Release**. Choose manual installation o
 
 Design requires **Node.js 22+**. Installation makes the plugin available to your editor; automatic UI checks remain off until you explicitly enable them in a project.
 
-Grok Build is the desktop editor formerly called Cursor. This guide uses that name. The desktop package still uses the `cursor` host key, `.cursor-plugin/plugin.json`, `~/.cursor/plugins/local/`, `${CURSOR_PLUGIN_ROOT}`, and the `cursor` command. Hooks still use `preToolUse`. Fresh macOS installs use `Grok Build.app`. Installs updated from Cursor remain `Cursor.app`. The `grok` terminal UI is a separate product and does not load this package.
+Grok Build Desktop is the editor formerly called Cursor. The desktop package still uses the `cursor` host key, `.cursor-plugin/plugin.json`, `~/.cursor/plugins/local/`, `${CURSOR_PLUGIN_ROOT}`, and the `cursor` command. Hooks still use `preToolUse`. Fresh macOS installs use `Grok Build.app`. Installs updated from Cursor remain `Cursor.app`. The `grok` terminal UI uses its own plugin location.
 
 Motion's local guidance is included. For online documentation and free examples, follow the [Motion host setup](#bundled-free-motion-documentation) after installation.
 
 ## Ask your agent to install
 
-Copy this prompt into your Grok Build, Codex, or OpenCode agent:
+Copy this prompt into your Grok Build Desktop, Codex, or OpenCode agent:
 
 ```text
 Install the latest stable GitHub Release of geldmacher/design for this editor.
+If this session is in the grok terminal UI, ask me to choose a supported editor.
 Read https://github.com/geldmacher/design/blob/main/docs/installation.md and check
 the release installer prerequisites. Use an existing Design source checkout or
 clone https://github.com/geldmacher/design.git into a normal source directory,
 outside the plugin installation directories. Open that checkout and invoke
-/install-new-release-from-repo for Grok Build, $install-new-release-from-repo for
-Codex, or npm run install:release -- --opencode-only for OpenCode 2.1.2,
+/install-new-release-from-repo for Grok Build Desktop, $install-new-release-from-repo
+for Codex, or npm run install:release -- --opencode-only for OpenCode 2.1.2,
 targeting only this editor. If the skill cannot be discovered, run the
 matching release installer command from the guide. Report the release, installed
 version, verification result, and remaining activation steps.
 ```
 
-The [release installer workflow](#release-installer-for-agent-assisted-installation) below contains the prerequisites and exact commands. Its skill is available only in the source checkout, not in the installed plugin. If the destination is not clear from your agent's editor, name Grok Build, Codex, or OpenCode in the prompt. To inspect without installing, request a **preview**.
+The [release installer workflow](#release-installer-for-agent-assisted-installation) below contains the prerequisites and exact commands. Its skill is available only in the source checkout, not in the installed plugin. If the destination is not clear from your agent's editor, name Grok Build Desktop, Codex, or OpenCode in the prompt. To inspect without installing, request a **preview**.
 
 ## Update an existing installation
 
@@ -49,7 +50,7 @@ The existing **install-new-release-from-repo** skill handles updates as well as 
 
 | Editor | Update to the latest stable release | Preview only |
 | --- | --- | --- |
-| Grok Build | `/install-new-release-from-repo` | `/install-new-release-from-repo preview` |
+| Grok Build Desktop | `/install-new-release-from-repo` | `/install-new-release-from-repo preview` |
 | Codex | `$install-new-release-from-repo` | `$install-new-release-from-repo preview` |
 | OpenCode | `npm run install:release -- --opencode-only` from the source checkout | add `--dry-run` |
 
@@ -57,10 +58,11 @@ Or copy this prompt into your agent:
 
 ```text
 Update Design to the latest stable GitHub Release for this editor.
+If this session is in the grok terminal UI, ask me to choose a supported editor.
 Read https://github.com/geldmacher/design/blob/main/docs/installation.md. Use the
 existing Design source checkout or prepare one as described there, then invoke
-/install-new-release-from-repo for Grok Build, $install-new-release-from-repo for
-Codex, or npm run install:release -- --opencode-only for OpenCode. If the skill
+/install-new-release-from-repo for Grok Build Desktop, $install-new-release-from-repo
+for Codex, or npm run install:release -- --opencode-only for OpenCode. If the skill
 cannot be discovered, use the matching release installer command. Report whether
 anything changed, the installed version, verification result, and any remaining
 activation steps.
@@ -238,7 +240,7 @@ Keep this checkout outside `~/.cursor/plugins/local` and `~/.codex/plugins`: the
 
 Run the matching command from the repository root. You do not need to run `npm install` first.
 
-**Grok Build:**
+**Grok Build Desktop:**
 
 ```sh
 npm run install:release -- --cursor-only
@@ -264,11 +266,11 @@ npm run install:release -- --codex-only --dry-run
 
 A preview still downloads and builds the release in temporary storage. It reads installed state but changes no installed plugin files, Marketplace entries, or Codex cache.
 
-**Use the installation and update skill:** open this source checkout as a project in Grok Build or Codex and use the matching command below. These are assistant requests, not terminal commands.
+**Use the installation and update skill:** open this source checkout as a project in Grok Build Desktop or Codex and use the matching command below. These are assistant requests, not terminal commands.
 
 | Editor | Install or update | Preview only |
 | --- | --- | --- |
-| Grok Build | `/install-new-release-from-repo` | `/install-new-release-from-repo preview` |
+| Grok Build Desktop | `/install-new-release-from-repo` | `/install-new-release-from-repo preview` |
 | Codex | `$install-new-release-from-repo` | `$install-new-release-from-repo preview` |
 | OpenCode | `npm run install:release -- --opencode-only` from the source checkout | add `--dry-run` |
 
