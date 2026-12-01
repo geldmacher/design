@@ -2,7 +2,10 @@
 
 ## Unreleased
 
+## 0.29.2
+
 - Recognize the Grok Build desktop app, formerly Cursor. On macOS the release installer accepts `Grok Build.app` or `Cursor.app` in `/Applications` or the user Applications folder, and otherwise the `cursor` command. Reload hints and installation guidance use the Grok Build name. The `cursor` host key, `.cursor-plugin/`, `~/.cursor/plugins/local/`, `${CURSOR_PLUGIN_ROOT}`, and `preToolUse` are unchanged. The `grok` terminal UI is not a desktop install target.
+- The agent-assisted install and update prompts name Grok Build Desktop and request an explicit supported target from the `grok` terminal UI.
 
 ## 0.29.1
 
