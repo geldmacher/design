@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.29.1
+
 - Update bundled Impeccable to skill 4.12.1 and native engine 0.1.33. An upload names the repository by its own name and does not send the folder it sits in. Each upload rechecks its own switch before the request, a prototype uses the prototypes switch, and signing out clears the switches under the lock that off waits on. Turning a kind off still waits for an upload of that kind already in flight. A telemetry opt-out still beats an on switch. Design keeps its Cursor pre-write denial hook. Every bundled engine run still sets `IMPECCABLE_NO_TELEMETRY=1`, `IMPECCABLE_NO_TASTE=1`, and `IMPECCABLE_NO_SWITCH_SYNC=1`. `uploads` and the other account commands stay refused before the engine starts.
 
 ## 0.29.0 - 2026-11-30
