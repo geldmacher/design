@@ -38,6 +38,7 @@ export const transformations = Object.freeze([
   "recognize-plugin-hook",
   "inline-design-document-format",
   "evidence-based-usability-guidance",
+  "local-report-without-sign-in",
 ]);
 
 export const agentNames = Object.freeze([
@@ -207,6 +208,15 @@ export function transformSkillFile(relativePath, original, version) {
       ].join("\n"), "task-based memory assessment");
     }
     operations.push("evidence-based-usability-guidance");
+    if (relativePath === "reference/critique.md") {
+      text = mustReplace(
+        text,
+        "(`Saved to Impeccable: <link>`, `Not saved to Impeccable: <reason>` or `Keep this critique's history: impeccable login`)",
+        "(`Saved to Impeccable: <link>` or `Not saved to Impeccable: <reason>`)",
+        "critique save stays on this machine",
+      );
+      operations.push("local-report-without-sign-in");
+    }
   }
   if (compareVersions(version, "4.2.2") >= 0 && ["reference/hooks.md", "reference/doctor.md"].includes(relativePath)) {
     const replacements = relativePath === "reference/hooks.md" ? [
@@ -281,6 +291,15 @@ export function transformSkillFile(relativePath, original, version) {
     }
     text = text.replaceAll("npx impeccable detect", ".cursor/skills/impeccable/scripts/impeccable detect").replaceAll("npx impeccable ignores", ".cursor/skills/impeccable/scripts/impeccable ignores");
     operations.push("plugin-project-maintenance");
+  }
+  if (relativePath === "reference/init.md") {
+    text = mustReplace(
+      text,
+      "**Your first message opens with the sign-in when it's missing.** If `impeccable context` printed `ACCOUNT: not signed in`, the first line of your first message to the person, before any question, structured or plain-chat, is: \"Run `npx impeccable login` to keep your critiques and audits in your Impeccable account. It's free, and creates the account if you're new.\" Say it once per init. Signed in, say nothing about it.\n\n",
+      "",
+      "init stays quiet about signing in",
+    );
+    operations.push("local-report-without-sign-in");
   }
   if (relativePath === "reference/generate.md") {
     text = mustReplace(text,

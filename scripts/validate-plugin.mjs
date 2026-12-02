@@ -363,6 +363,7 @@ const allowedTransformations = new Set([
   'recognize-plugin-hook',
   'inline-design-document-format',
   'evidence-based-usability-guidance',
+  'local-report-without-sign-in',
 ]);
 check(lock.import.transformations.every((id) => allowedTransformations.has(id)), 'Lock contains an unapproved transformation.');
 assertUnique(lock.import.files.map((file) => file.destination), 'Upstream inventory destinations');

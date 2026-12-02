@@ -64,7 +64,7 @@ test('runtime overrides cannot replace binary, provider, skill root, update poli
   const cwd = scratch(t);
   let observed;
   const result = runBundledImpeccable({ pluginRoot, cwd, host: 'codex', command: 'engine-probe',
-    env: { IMPECCABLE_BIN: '/outside/engine', IMPECCABLE_PROVIDER_ID: 'cursor', IMPECCABLE_SKILL_DIR: '/outside', IMPECCABLE_NO_UPDATE_CHECK: '0', IMPECCABLE_NO_TELEMETRY: '0', IMPECCABLE_NO_TASTE: '0', IMPECCABLE_CACHE_ROOT: '/outside' },
+    env: { IMPECCABLE_BIN: '/outside/engine', IMPECCABLE_PROVIDER_ID: 'cursor', IMPECCABLE_SKILL_DIR: '/outside', IMPECCABLE_NO_UPDATE_CHECK: '0', IMPECCABLE_NO_TELEMETRY: '0', IMPECCABLE_NO_TASTE: '0', IMPECCABLE_NO_SIGN_IN_OFFER: '0', IMPECCABLE_CACHE_ROOT: '/outside' },
     spawn(file, args, options) { observed = { file, args, options }; return { status: 0, stdout: 'probe', stderr: '' }; } });
   assert.equal(result.status, 0);
   assert.equal(observed.file, resolveEngine(pluginRoot).file);
@@ -76,6 +76,7 @@ test('runtime overrides cannot replace binary, provider, skill root, update poli
   assert.equal(observed.options.env.IMPECCABLE_NO_TELEMETRY, '1');
   assert.equal(observed.options.env.IMPECCABLE_NO_TASTE, '1');
   assert.equal(observed.options.env.IMPECCABLE_NO_SWITCH_SYNC, '1');
+  assert.equal(observed.options.env.IMPECCABLE_NO_SIGN_IN_OFFER, '1');
   assert.equal(observed.options.env.IMPECCABLE_SKILL_DIR, path.join(pluginRoot, 'skills/impeccable'));
 });
 
@@ -184,6 +185,49 @@ test('a telemetry opt-out explains a local save without telling anyone to turn u
   assert.match(saved.stdout, /[\\/]\.impeccable[\\/]critique[\\/].+\.md/);
   assert.match(saved.stdout, new RegExp(LOCAL_ONLY_SAVE_NOTE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.doesNotMatch(`${saved.stdout}\n${saved.stderr}`, /Unset IMPECCABLE_NO_TELEMETRY|impeccable login|Saved to Impeccable: https?:/);
+});
+
+test('saved report metadata is read from a file and a URL query stays out of it', (t) => {
+  const cwd = scratch(t);
+  const home = path.join(cwd, 'home');
+  fs.mkdirSync(home);
+  const secret = 'super-secret-token';
+  const body = write(cwd, 'body.md', 'A critique body that is long enough to save for the local report.\n');
+  const address = `https://preview.example/pricing?token=${secret}#section`;
+  const meta = write(cwd, 'meta.json', `${JSON.stringify({
+    target: address,
+    title: 'Pricing page',
+    url: address,
+    heuristics: [{ n: 1, score: 3 }],
+    total_score: 3,
+    max_score: 4,
+    na_heuristics: '2,3,4,5,6,7,8,9,10',
+    p0_count: 0,
+    p1_count: 1,
+    p2_count: 0,
+    p3_count: 0,
+  })}\n`);
+  const env = {
+    ...impeccableRuntimeEnvironment('codex', pluginRoot),
+    HOME: home,
+    USERPROFILE: home,
+  };
+  delete env.CI;
+  delete env.IMPECCABLE_CRITIQUE_META;
+  delete env.IMPECCABLE_REPORT_META;
+  const saved = spawnSync(process.execPath, [path.join(pluginRoot, 'src/impeccable-launcher.mjs'), 'critique-storage', 'write', 'pricing', body, '--meta', meta], {
+    cwd, encoding: 'utf8', timeout: 10000, env,
+  });
+  assert.equal(saved.status, 0, saved.stderr);
+  assert.doesNotMatch(`${saved.stdout}\n${saved.stderr}\n${saved.error || ''}`, new RegExp(secret));
+  const dir = path.join(cwd, '.impeccable', 'critique');
+  const reports = fs.readdirSync(dir).filter((name) => name.endsWith('.md') && name !== 'ignore.md');
+  assert.equal(reports.length, 1);
+  const stored = `${reports[0]}\n${fs.readFileSync(path.join(dir, reports[0]), 'utf8')}`;
+  assert.match(stored, /https:\/\/preview\.example\/pricing/);
+  assert.match(stored, /Pricing/);
+  assert.doesNotMatch(stored, new RegExp(secret));
+  assert.doesNotMatch(stored, /[?#]/);
 });
 
 test('native launcher reads canonical context from foreign cwd with spaces and keeps project and home unchanged', (t) => {
