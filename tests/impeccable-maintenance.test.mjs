@@ -54,6 +54,12 @@ test("vendored init and critique stay quiet about signing in", () => {
   assert.doesNotMatch(critique, /impeccable login|Keep this critique's history/);
   assert.match(critique, /`Saved to Impeccable: <link>` or `Not saved to Impeccable: <reason>`/);
   assert.match(critique, /<IMPECCABLE_SKILL_ROOT>\/scripts\/impeccable critique-storage write/);
+  assert.match(critique, /--meta <meta-file>/);
+  for (const name of ["reference/critique.md", "reference/audit.md", "reference/audit.native.md"]) {
+    const report = readFileSync(new URL(`../skills/impeccable/${name}`, import.meta.url), "utf8");
+    assert.match(report, /--meta <meta-file>/);
+    assert.doesNotMatch(report, /IMPECCABLE_(?:CRITIQUE|REPORT)_META=/);
+  }
   assert.match(critique, /\*\*Usability criteria\*\*/);
   assert.doesNotMatch(critique, /\*\*Nielsen heuristics\*\*/);
   const names = {

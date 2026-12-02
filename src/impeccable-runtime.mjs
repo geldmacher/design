@@ -32,6 +32,10 @@ export function impeccableRuntimeEnvironment(host, pluginRoot, env = process.env
     // signed-in CLI would read account switches and write them into user-level
     // rule files. Any non-empty value stops that schedule. Design keeps it set.
     IMPECCABLE_NO_SWITCH_SYNC: '1',
+    // Engine 0.1.34 offers sign-in when the account service says so, including
+    // from a cached answer, and a signed-in home can refresh that answer.
+    // Design keeps the offer closed. Any value other than 0 or empty closes it.
+    IMPECCABLE_NO_SIGN_IN_OFFER: '1',
     IMPECCABLE_PROVIDER_ID: resolvedHost,
     IMPECCABLE_SKILL_DIR: path.join(pluginRoot, 'skills/impeccable'),
     IMPECCABLE_SELF: selfCommand,

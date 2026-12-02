@@ -26,6 +26,7 @@ For explicit release detection and the reviewable candidate flow, see [Impeccabl
 8. Teach Impeccable context, doctor, pin, and staleness scripts to recognize native plugin hooks and the standard target's deliberate absence of hooks.
 9. Define the supported DESIGN.md authoring format, reader limits, token references, and sidecar responsibilities directly in the document guidance.
 10. Keep usability criteria self-contained and assess memory burden through task evidence instead of fixed option-count thresholds.
+11. Keep init and a saved critique from asking for an Impeccable sign-in. Report metadata stays in a file, and the saved copy stays on this machine.
 
 The complete generated patch and every before/after file hash are release artifacts, not narrative claims.
 

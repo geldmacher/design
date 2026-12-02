@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Update bundled Impeccable to skill 4.13.0 and native engine 0.1.34. Audit and critique write report details to a file so page text never reaches the shell, and a saved address drops its query and fragment. A critique lists every finding and shows what changed since the last run on the same page. `foundations` also checks public npm dependencies and, when the repository names a public site, HTTPS, security headers, email DNS, and security.txt, at most once a day. Those requests stay on that command; `detect` does not make them. `detect --cdp` accepts an Android Chrome DevTools endpoint. Engine 0.1.34 asks the account service whether to offer sign-in. Design sets `IMPECCABLE_NO_SIGN_IN_OFFER=1` and keeps the init and critique text free of a sign-in line. Design keeps its Cursor pre-write denial hook. Every bundled engine run still sets `IMPECCABLE_NO_TELEMETRY=1`, `IMPECCABLE_NO_TASTE=1`, and `IMPECCABLE_NO_SWITCH_SYNC=1`. Account commands stay refused before the engine starts.
+
 ## 0.29.2
 
 - Recognize the Grok Build desktop app, formerly Cursor. On macOS the release installer accepts `Grok Build.app` or `Cursor.app` in `/Applications` or the user Applications folder, and otherwise the `cursor` command. Reload hints and installation guidance use the Grok Build name. The `cursor` host key, `.cursor-plugin/`, `~/.cursor/plugins/local/`, `${CURSOR_PLUGIN_ROOT}`, and `preToolUse` are unchanged. The `grok` terminal UI is not a desktop install target.
