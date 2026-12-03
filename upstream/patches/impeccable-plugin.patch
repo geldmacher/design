@@ -1,18 +1,18 @@
 diff --git a/skills/impeccable/SKILL.md b/skills/impeccable/SKILL.md
-index 028c570..ac83678 100644
+index ddf8ef2..7582b82 100644
 --- a/skills/impeccable/SKILL.md
 +++ b/skills/impeccable/SKILL.md
 @@ -1,20 +1,28 @@
  ---
  name: impeccable
 -description: "Use when the user wants to design, redesign, shape, critique, audit, polish, simplify, harden, animate, or otherwise improve a frontend interface: websites, landing pages, dashboards, product UI, components, forms, settings, onboarding, empty states, and native iOS or Android screens. Handles UX review, hierarchy, layout, typography, color, motion, UX copy, accessibility, responsive behavior, edge cases, and capturing or documenting design systems (DESIGN.md, tokens). Also for making bland UI bolder, loud UI quieter, or ambitious visual effects. Not for backend-only or non-UI tasks."
--version: 4.13.0
+-version: 4.13.1
 -license: Apache 2.0
 +description: Execute the bundled web-interface design workflow when Design routes a task here or the user explicitly requests Impeccable. Supports new interfaces, redesigns, UX critiques, and focused refinements.
 +license: Apache-2.0
 +compatibility: Requires Node.js 22 or newer.
 +metadata:
-+  version: "4.13.0"
++  version: "4.13.1"
  ---
  
 +## Geldmacher Design host contract
@@ -804,7 +804,7 @@ index 72bb9fa..825b5da 100644
  
  Output `{ shape, signals }`; the shape names the *patch mechanism*, so one template covers many frameworks:
 diff --git a/skills/impeccable/reference/live.md b/skills/impeccable/reference/live.md
-index b600a9e..6d9708c 100644
+index d77f6ca..20d9bbe 100644
 --- a/skills/impeccable/reference/live.md
 +++ b/skills/impeccable/reference/live.md
 @@ -4,7 +4,7 @@ Interactive live variant mode: select elements in the browser, pick a design act
@@ -1109,10 +1109,10 @@ index 5c1555f..aa2fbdc 100644
  Convert images with a converter `impeccable context` reported at boot (the IMAGE_TOOLS line); probe only when it reported none, at most once per session, never per image.
  
 diff --git a/skills/impeccable/scripts/impeccable b/skills/impeccable/scripts/impeccable
-index 16086b9..26b0f9c 100755
+index 5e6217e..26b0f9c 100755
 --- a/skills/impeccable/scripts/impeccable
 +++ b/skills/impeccable/scripts/impeccable
-@@ -1,342 +1,4 @@
+@@ -1,347 +1,4 @@
  #!/bin/sh
 -# Impeccable launcher. Runs the platform binary shipped next to this script:
 -#   <this dir>/bin/<os>-<arch>/impeccable
@@ -1123,10 +1123,11 @@ index 16086b9..26b0f9c 100755
 -# named `impeccable`, and exec'ing it would fail every verb with
 -# "Unknown command". The sibling binary must also report the version in
 -# VERSION: it is gitignored, so a skill upgrade that copies files over this
--# directory leaves the old engine in place. A local build of the same version
--# passes, which is why it is not hashed. IMPECCABLE_BIN is the operator's
--# explicit choice and is exec'd without a probe. The version-pinned cache and
--# the download are verified against engine-checksums.txt (next to this
+-# directory leaves the old engine in place. The home binary outlives every
+-# skill upgrade, so it must report that version too. A local build of the
+-# same version passes, which is why it is not hashed. IMPECCABLE_BIN is the
+-# operator's explicit choice and is exec'd without a probe. The version-pinned
+-# cache and the download are verified against engine-checksums.txt (next to this
 -# script), never against anything published beside the binary; a
 -# <binary>.verified stamp holding the manifest digest and the binary's size
 -# skips rehashing until either changes or the binary is newer than the stamp.
@@ -1140,6 +1141,7 @@ index 16086b9..26b0f9c 100755
 -# then skips its own probes and refuses to download, so probing stays cheap
 -# and can never loop.
 -probe_ok() {
+-  probe_version=""
 -  probe_out=$(IMPECCABLE_LAUNCHER_PROBE=1 "$1" engine-probe 2>/dev/null) || return 1
 -  case "$probe_out" in
 -    impeccable-engine*) probe_version=${probe_out#impeccable-engine }; return 0 ;;
@@ -1267,8 +1269,11 @@ index 16086b9..26b0f9c 100755
 -exe=""
 -[ "$os" = windows ] && exe=".exe"
 -home_bin="${HOME:-/nonexistent}/.impeccable/bin/impeccable$exe"
--if [ -z "$probing" ] && [ -x "$home_bin" ] && probe_ok "$home_bin"; then
--  exec "$home_bin" "$@"
+-if [ -z "$probing" ] && [ -x "$home_bin" ]; then
+-  if probe_ok "$home_bin" && { [ -z "$version" ] || [ "$probe_version" = "$version" ]; }; then
+-    exec "$home_bin" "$@"
+-  fi
+-  [ -z "$version" ] || echo "impeccable: skipping $home_bin: it reports engine ${probe_version:-unknown} but this skill pins $version; delete it to stop this warning" >&2
 -fi
 -# Version-pinned user cache, filled by the download below or by `impeccable update`.
 -cache_root="${IMPECCABLE_HOME:-${HOME:-/nonexistent}/.impeccable}"
@@ -1458,10 +1463,10 @@ index 16086b9..26b0f9c 100755
 +dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 +exec node "$dir/../../../src/impeccable-launcher.mjs" "$@"
 diff --git a/skills/impeccable/scripts/impeccable.cmd b/skills/impeccable/scripts/impeccable.cmd
-index 3874909..ec5768f 100644
+index 6586da1..c08ad67 100644
 --- a/skills/impeccable/scripts/impeccable.cmd
 +++ b/skills/impeccable/scripts/impeccable.cmd
-@@ -1,363 +1,6 @@
+@@ -1,383 +1,17 @@
 -@echo off
 -setlocal
 -rem Impeccable launcher (Windows). Runs bin\windows-<arch>\impeccable.exe next
@@ -1477,7 +1482,9 @@ index 3874909..ec5768f 100644
 -rem   the engine-probe handshake (see :probe) so the retired 3.x npm CLI,
 -rem   whose bin is also named impeccable, is never exec'd. The sibling binary
 -rem   must also report the version in VERSION: it is not tracked, so a skill
--rem   upgrade can leave an old engine in place. IMPECCABLE_BIN stays trusted.
+-rem   upgrade can leave an old engine in place. The user binary outlives every
+-rem   skill upgrade, so it must report that version too. IMPECCABLE_BIN stays
+-rem   trusted.
 -rem - Downloads and the version-pinned cache are verified via certutil
 -rem   against engine-checksums.txt next to this file, and fail closed; a
 -rem   .verified stamp lets later runs skip hashing the cache while it holds
@@ -1485,6 +1492,14 @@ index 3874909..ec5768f 100644
 -rem   binary. On ARM64 the arm64 asset is tried first and the x64 asset is the
 -rem   fallback (Windows on ARM runs x64 binaries), each only when the manifest
 -rem   has a line for it.
+-rem - Nothing is resolved from the working directory, which may be a project
+-rem   nobody has vetted (#1735). cmd looks there before PATH for every command
+-rem   run by name unless NoDefaultCurrentDirectoryInExePath is set, and so
+-rem   does where unless it is given $PATH. The engine runs without the
+-rem   variable when this launcher set it, so its own child shells behave as
+-rem   they did.
+-set "cwd_guard="
+-if not defined NoDefaultCurrentDirectoryInExePath set "cwd_guard=1"& set "NoDefaultCurrentDirectoryInExePath=1"
 -if not defined IMPECCABLE_SKILL_DIR set "IMPECCABLE_SKILL_DIR=%~dp0.."
 -if not defined IMPECCABLE_SELF set "IMPECCABLE_SELF=%~f0"
 -set "arch=x64"
@@ -1516,7 +1531,15 @@ index 3874909..ec5768f 100644
 -if not exist "%home_bin%" goto no_home_bin
 -if defined IMPECCABLE_LAUNCHER_PROBE goto no_home_bin
 -call :probe "%home_bin%"
--if not "%probe_ok%"=="1" goto no_home_bin
+-if not "%probe_ok%"=="1" goto home_bin_stale
+-if not defined version goto home_bin_ok
+-if "%probe_version%"=="%version%" goto home_bin_ok
+-:home_bin_stale
+-if not defined version goto no_home_bin
+-if not defined probe_version set "probe_version=unknown"
+-echo impeccable: skipping "%home_bin%": it reports engine %probe_version% but this skill pins %version%; delete it to stop this warning 1>&2
+-goto no_home_bin
+-:home_bin_ok
 -set "run=%home_bin%"
 -goto run
 -:no_home_bin
@@ -1566,10 +1589,11 @@ index 3874909..ec5768f 100644
 -rem take the first match with a runnable extension.
 -rem Loop letters c and k are not path modifiers, so %%~xc reads as the
 -rem extension of c and never as a loop variable followed by text.
--for /f "delims=" %%c in ('where impeccable 2^>nul') do if not defined path_bin for %%k in (.exe .com .cmd .bat) do if /I "%%~xc"=="%%k" set "path_bin=%%c"
+-for /f "delims=" %%c in ('where $PATH:impeccable 2^>nul') do if not defined path_bin for %%k in (.exe .com .cmd .bat) do if /I "%%~xc"=="%%k" set "path_bin=%%c"
 -if not defined path_bin goto download
 -call :probe "%path_bin%"
 -if not "%probe_ok%"=="1" goto download
+-if defined cwd_guard set "NoDefaultCurrentDirectoryInExePath="
 -for %%k in ("%path_bin%") do set "path_ext=%%~xk"
 -if /I "%path_ext%"==".cmd" goto path_shim
 -if /I "%path_ext%"==".bat" goto path_shim
@@ -1587,7 +1611,7 @@ index 3874909..ec5768f 100644
 -if not defined version goto fail
 -call :read_expected
 -if not defined expected if not defined expected_x64 goto no_checksum
--where curl.exe >nul 2>nul
+-where $PATH:curl.exe >nul 2>nul
 -if errorlevel 1 goto curl_missing
 -if not defined IMPECCABLE_DOWNLOAD_BASE set "IMPECCABLE_DOWNLOAD_BASE=https://github.com/pbakaus/impeccable/releases/download"
 -if exist "%IMPECCABLE_HOME%\bin\%version%\" goto cache_ready
@@ -1750,6 +1774,7 @@ index 3874909..ec5768f 100644
 -exit /b 127
 -
 -:run
+-if defined cwd_guard set "NoDefaultCurrentDirectoryInExePath="
 -"%run%" %*
 -exit /b %errorlevel%
 -
@@ -1828,8 +1853,19 @@ index 3874909..ec5768f 100644
 +@echo off
 +setlocal EnableExtensions
 +rem Do not set PLUGIN_ROOT here; that env var selects the Codex host in resolveHost.
++rem cmd searches the working directory before PATH. Resolve node from PATH only,
++rem then clear the guard when this launcher set it so the engine does not inherit it.
 +for %%I in ("%~dp0..\..\..") do set "DESIGN_LAUNCHER_ROOT=%%~fI"
-+node "%DESIGN_LAUNCHER_ROOT%\src\impeccable-launcher.mjs" %*
++set "cwd_guard="
++if not defined NoDefaultCurrentDirectoryInExePath set "cwd_guard=1"& set "NoDefaultCurrentDirectoryInExePath=1"
++set "node_bin="
++for /f "delims=" %%c in ('where $PATH:node 2^>nul') do if not defined node_bin for %%k in (.exe .com .cmd .bat) do if /I "%%~xc"=="%%k" set "node_bin=%%c"
++if not defined node_bin (
++  echo impeccable: node was not found on PATH. Design requires Node.js 22 or newer. 1>&2
++  exit /b 127
++)
++if defined cwd_guard set "NoDefaultCurrentDirectoryInExePath="
++"%node_bin%" "%DESIGN_LAUNCHER_ROOT%\src\impeccable-launcher.mjs" %*
 +exit /b %errorlevel%
 diff --git a/agents/impeccable-asset-producer.md b/agents/impeccable-asset-producer.md
 index 9229261..4b920b6 100644

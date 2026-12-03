@@ -30,6 +30,17 @@ function invoke(cwd, command, args = [], host = 'codex') {
   return runBundledImpeccable({ pluginRoot, cwd, command, args, host, timeout: 10000 });
 }
 
+test('windows launcher resolves node from PATH and not the working directory', () => {
+  const overlay = fs.readFileSync(path.join(pluginRoot, 'overlays/skills/impeccable/scripts/impeccable.cmd'), 'utf8');
+  const vendored = fs.readFileSync(path.join(pluginRoot, 'skills/impeccable/scripts/impeccable.cmd'), 'utf8');
+  assert.equal(vendored, overlay);
+  assert.match(overlay, /if not defined NoDefaultCurrentDirectoryInExePath set "cwd_guard=1"/);
+  assert.match(overlay, /where \$PATH:node/);
+  assert.match(overlay, /if defined cwd_guard set "NoDefaultCurrentDirectoryInExePath="/);
+  assert.match(overlay, /"%node_bin%" "%DESIGN_LAUNCHER_ROOT%\\src\\impeccable-launcher\.mjs"/);
+  assert.doesNotMatch(overlay, /^node /m);
+});
+
 test('all five immutable engine assets resolve and reject unsupported platforms', () => {
   for (const key of enginePlatforms) {
     const [platform, arch] = key.split('-');
