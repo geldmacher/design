@@ -1,8 +1,8 @@
 Geldmacher Design includes a modified, vendored Cursor build of Impeccable.
 
 Impeccable source: https://github.com/pbakaus/impeccable
-Pinned tag: skill-v4.13.0
-Pinned commit: ffa209d130a8f7dd46f63b461d26c7d3f0a32911
+Pinned tag: skill-v4.13.1
+Pinned commit: 1fa36c1d1b478d7bb3bc8ec51c9a5e94ce2e7b61
 License: Apache License 2.0 (see upstream/LICENSE)
 
 Modifications are limited to the closed technical transformation list in
