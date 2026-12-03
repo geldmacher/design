@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.29.4] - 2026-12-03
+
 - Update bundled Impeccable to skill 4.13.1 and native engine 0.1.35. Live Apply hands the picked variant to the chat agent and never starts an agent CLI. With no chat session the page says to start live mode from chat, and the staged edit stays. `detect --json` prints `[]` only when a scan ran. Findings inside an open shadow root are reported. Static cramped-padding treats a width inset by auto margins as inset, and tight-leading reads a unitless line-height on the element that declares it. The Windows launcher resolves Node from PATH, and still runs only the verified in-package engine. Design keeps its Cursor pre-write denial hook. Every bundled engine run still sets `IMPECCABLE_NO_TELEMETRY=1`, `IMPECCABLE_NO_TASTE=1`, `IMPECCABLE_NO_SWITCH_SYNC=1`, and `IMPECCABLE_NO_SIGN_IN_OFFER=1`. Account commands stay refused before the engine starts.
 
 ## [0.29.3] - 2026-12-02
