@@ -29,12 +29,11 @@ test('root AGENTS.md is the concise shared product contract', () => {
   assert.match(content, /npm run release-check/);
 });
 
-test('all nine skills have scoped metadata and matching native invocation policies', () => {
+test('all eight skills have scoped metadata and matching native invocation policies', () => {
   const expected = [
     ['skills/design', true], ['skills/impeccable', false], ['skills/motion', false],
     ['.agents/skills/verify-impeccable-engine', true],
     ['.agents/skills/deploy-local-plugin', false],
-    ['.agents/skills/install-new-release-from-repo', false],
     ['.agents/skills/release-plugin', false],
     ['.agents/skills/update-impeccable', false],
     ['.agents/skills/update-motion', false],
@@ -73,7 +72,6 @@ test('AGENTS.md stays outside package and runtime declarations', () => {
     path.join(root, '.cursor-plugin/plugin.json'),
     path.join(root, '.codex-plugin/plugin.json'),
     path.join(root, 'manifests/agent-plugin.json'),
-    path.join(root, '.agents/plugins/marketplace.json'),
     ...filesBelow(path.join(root, 'modules')).filter((file) => file.endsWith('.json')),
   ];
 

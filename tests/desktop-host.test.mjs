@@ -87,15 +87,11 @@ test("user-facing install guidance matches the detected bundles and reload hint"
   const manifest = JSON.parse(readFileSync(join(root, ".cursor-plugin/plugin.json"), "utf8"));
   assert.ok(manifest.keywords.includes("grok-build"));
   assert.ok(manifest.keywords.includes("cursor"));
-  const marketplace = JSON.parse(readFileSync(join(root, ".cursor-plugin/marketplace.json"), "utf8"));
-  assert.match(marketplace.metadata.description, /Grok Build \(formerly Cursor\)/);
   const hooks = readFileSync(join(root, "hooks/cursor-hooks.json"), "utf8");
   assert.match(hooks, /\$\{CURSOR_PLUGIN_ROOT\}/);
   assert.match(hooks, /preToolUse/);
 
-  const installSkill = readFileSync(join(root, ".agents/skills/install-new-release-from-repo/SKILL.md"), "utf8");
   const deploySkill = readFileSync(join(root, ".agents/skills/deploy-local-plugin/SKILL.md"), "utf8");
-  assert.ok(installSkill.includes(desktopTrustNextAction()));
   assert.ok(deploySkill.includes(desktopReloadInstruction()));
   assert.match(readFileSync(join(root, "scripts/local-plugin-deploy.mjs"), "utf8"), /\.cursor", "plugins", "local"/);
 });

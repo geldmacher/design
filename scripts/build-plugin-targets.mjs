@@ -748,25 +748,15 @@ function packageReadme(host) {
     "",
     "Critique and review report findings; shape produces a plan. Implementation needs an explicit request. See [worked examples](https://github.com/geldmacher/design/blob/main/docs/usage.md#recommended-workflows) and [how to work efficiently](https://github.com/geldmacher/design/blob/main/docs/usage.md#work-efficiently) for prompts, expected results, and focused checks.",
     "",
-    "## Install this package",
+    "## Install and update",
     "",
-    `Follow the [release ZIP instructions](docs/installation.md#install-from-a-github-release) to verify your download, then complete the ${editor} installation step. Node.js 22+ is required by the plugin.`,
+    "Use the [Geldmacher Marketplace](https://github.com/geldmacher/marketplace) when it supports your host, or follow the [verified release ZIP instructions](docs/installation.md#manual-installation). Design requires Node.js 22 or newer.",
     "",
     host === "cursor"
-      ? "After installation, reload Grok Build (formerly Cursor) and review changed hook permissions before granting trust. Fresh macOS installs live in `Grok Build.app`; updated installs remain `Cursor.app`. Plugin files stay under `~/.cursor/plugins/local/`."
+      ? "Reload the desktop app after installing. On macOS, it may be named `Grok Build.app` or `Cursor.app`. Local plugins use `~/.cursor/plugins/local/`."
       : host === "opencode"
-        ? "After installation, start a new OpenCode 2.1.2 session. `/design` and `@design` load the same skill. This package does not install a hook adapter."
-        : "After installation, refresh the Marketplace entry as described in the guide, review any trust request, and start a new Codex task.",
-    "",
-    "Prefer asking your agent to install? Copy the [release installation prompt](docs/installation.md#ask-your-agent-to-install).",
-    "",
-    "## Update from a release",
-    "",
-    "Download and verify the latest release ZIP, then follow the [manual update steps](docs/installation.md#update-manually) to replace the complete package and repeat activation.",
-    "",
-    host === "opencode"
-      ? "For agent-assisted updates on macOS or Linux, open the Design source checkout and run `npm run install:release -- --opencode-only`, or ask the agent there to install the latest stable release for OpenCode. That installer is not part of this package. Use the [update prompt](docs/installation.md#update-through-your-agent) if you need the agent to prepare that checkout."
-      : `For agent-assisted updates on macOS or Linux, open the Design source checkout and invoke \`${host === "cursor" ? "/" : "$"}install-new-release-from-repo\`. This skill installs the latest stable release and is available only in the source checkout. Use the [update prompt](docs/installation.md#update-through-your-agent) if you need the agent to prepare that checkout.`,
+        ? "Start a new OpenCode 2.1.2 session. `/design` and `@design` load the same skill."
+        : "Review any trust request and start a fresh Codex task.",
     "",
     "## Your project, your decisions",
     "",

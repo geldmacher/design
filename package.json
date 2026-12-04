@@ -1,6 +1,6 @@
 {
   "name": "geldmacher-design",
-  "version": "0.29.5",
+  "version": "0.30.0",
   "private": true,
   "description": "Plan, build, review, and refine websites and web apps around your product and visual language.",
   "type": "module",
@@ -24,7 +24,6 @@
     "deploy:status": "node scripts/local-plugin-deploy.mjs status",
     "deploy:local": "node scripts/local-plugin-deploy.mjs deploy",
     "deploy:uninstall": "node scripts/local-plugin-deploy.mjs uninstall --opencode-only",
-    "install:release": "node scripts/install-release-from-repo.mjs",
     "check:english": "node scripts/check-english.mjs",
     "check:impeccable-upstream": "node scripts/check-impeccable-upstream.mjs",
     "sync:impeccable": "node scripts/sync-impeccable.mjs",

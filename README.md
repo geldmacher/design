@@ -33,18 +33,11 @@ Critique and review report findings; shape produces a plan. Implementation needs
 
 Design uses existing `PRODUCT.md`, `DESIGN.md`, and `.impeccable/` context. Use [project setup](docs/usage.md#set-up-your-project) when you need to establish that context. Guided writes require confirmation; automatic checks stay off until you enable them. Missing context is reported and permitted interface work continues where feasible.
 
-## Install from a release
+## Install and update
 
-Use the [latest stable GitHub Release](https://github.com/geldmacher/design/releases/latest) for Grok Build (formerly Cursor), Codex, or OpenCode 2.1.2. Design requires **Node.js 22+**. Grok Build still loads this package from `~/.cursor/plugins/local/`, and its shell command remains `cursor`. Fresh macOS installs use `Grok Build.app`; installs updated from Cursor remain `Cursor.app`.
+Install and update this plugin from the [Geldmacher Marketplace](https://github.com/geldmacher/marketplace). Select `geldmacher-design` and follow the steps for your host. For a manual installation or rollback, follow the [verified release ZIP instructions](docs/installation.md#manual-installation). Development checkouts use the separate developer deployment workflow.
 
-- **Manually:** follow the [release ZIP instructions](docs/installation.md#install-from-a-github-release) to verify and install the complete package. The OpenCode archive is `geldmacher-design-opencode-v<version>.zip`.
-- **Through your agent:** copy the [installation prompt](docs/installation.md#ask-your-agent-to-install) and check the listed prerequisites. This route uses the source checkout's installer on macOS or Linux. For OpenCode, the command is `npm run install:release -- --opencode-only`.
-
-Complete the guide's activation steps: reload Grok Build, refresh the Codex Marketplace installation and start a new task, or start a new OpenCode session. Review changed hook permissions or trust requests when the host has a hook adapter.
-
-## Update from a release
-
-Follow [updates and recovery](docs/installation.md#update-an-existing-installation) for manual updates or an agent-assisted update prompt.
+Design requires Node.js 22 or newer. Grok Build (formerly Cursor) uses `~/.cursor/plugins/local/` for local development.
 
 ## Learn more
 
