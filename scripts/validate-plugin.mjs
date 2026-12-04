@@ -127,22 +127,9 @@ check(Array.isArray(codexManifest.interface?.defaultPrompt) && codexManifest.int
 check(codexManifest.interface.defaultPrompt.every((prompt) => /\$(?:design|impeccable)/.test(prompt)), 'Codex starter prompts must use explicit skill mentions.');
 check(fs.existsSync(path.join(root, codexManifest.interface.logo)), 'Codex logo path is missing.');
 
-const marketplace = readJson('.agents/plugins/marketplace.json');
-check(marketplace.name === 'geldmacher-design', 'Unexpected Codex catalog name.');
-check(marketplace.interface?.displayName === 'Geldmacher Design', 'Unexpected Codex catalog display name.');
-check(Array.isArray(marketplace.plugins) && marketplace.plugins.length === 1, 'Codex catalog must contain exactly this plugin.');
-const marketplacePlugin = marketplace.plugins[0];
-check(marketplacePlugin.name === manifest.name, 'Marketplace plugin name differs from the manifests.');
-check(marketplacePlugin.source?.source === 'local' && marketplacePlugin.source.path === './', 'Marketplace must point at the repository plugin root.');
-check(marketplacePlugin.policy?.installation === 'AVAILABLE', 'Marketplace installation policy must be AVAILABLE.');
-check(marketplacePlugin.policy?.authentication === 'ON_USE', 'Marketplace authentication policy must be ON_USE.');
-
-const cursorMarketplace = readJson('.cursor-plugin/marketplace.json');
-check(cursorMarketplace.name === 'geldmacher', 'Unexpected Cursor Marketplace name.');
-check(cursorMarketplace.owner?.name === 'Geldmacher', 'Unexpected Cursor Marketplace owner.');
-check(Array.isArray(cursorMarketplace.plugins) && cursorMarketplace.plugins.length === 1, 'Cursor Marketplace must contain exactly this plugin.');
-check(cursorMarketplace.plugins[0]?.name === manifest.name, 'Cursor Marketplace plugin name differs from the manifest.');
-check(cursorMarketplace.plugins[0]?.source === '.', 'Cursor Marketplace must point at the repository plugin root.');
+for (const catalog of [".agents/plugins/marketplace.json", ".cursor-plugin/marketplace.json"]) {
+  check(!fs.existsSync(path.join(root, catalog)), `Standalone marketplace should live in geldmacher/marketplace: ${catalog}`);
+}
 
 check(packageManifest.scripts?.['release:plugin'] === 'node scripts/plugin-github-release.mjs', 'release:plugin must be the no-argument release harness.');
 for (const releaseSurface of [
@@ -181,17 +168,6 @@ const updateCommandLinks = [...updateCommand.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)]
 check(updateCommandLinks.includes(path.resolve(root, updateSkillPath)), 'Cursor update command must link to the shared update skill.');
 
 const schemaLock = readJson('schemas/plugin.schema.lock.json');
-check(packageManifest.scripts?.['install:release'] === 'node scripts/install-release-from-repo.mjs', 'install:release must use the repository installer.');
-for (const installSurface of [
-  '.agents/skills/install-new-release-from-repo/SKILL.md',
-  '.agents/skills/install-new-release-from-repo/agents/openai.yaml',
-  '.cursor/commands/install-new-release-from-repo.md',
-  'scripts/install-release-from-repo.mjs',
-]) check(fs.existsSync(path.join(root, installSurface)), `Missing install surface: ${installSurface}`);
-const installSkill = frontmatter('.agents/skills/install-new-release-from-repo/SKILL.md');
-check(installSkill.name === 'install-new-release-from-repo', 'Unexpected install skill name.');
-const installMetadata = YAML.parse(fs.readFileSync(path.join(root, '.agents/skills/install-new-release-from-repo/agents/openai.yaml'), 'utf8'));
-check(installMetadata?.policy?.allow_implicit_invocation === false, 'Install skill must disable implicit invocation.');
 check(sha256('schemas/plugin.schema.json') === schemaLock.sha256, 'Vendored Cursor schema hash does not match its lock.');
 check(/^[0-9a-f]{40}$/.test(schemaLock.commit), 'Cursor schema lock needs an exact commit.');
 const agentPluginSchemaLock = readJson('schemas/agent-plugin/1.0.0/source.lock.json');

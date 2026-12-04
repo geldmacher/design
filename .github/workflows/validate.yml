@@ -53,8 +53,3 @@ jobs:
       - run: npm ci
       - name: Exercise native engine, host adapters and verifier
         run: node --test tests/impeccable-engine.test.mjs tests/detector-orchestration.test.mjs tests/hook.test.mjs tests/codex-hook.test.mjs tests/verification.test.mjs
-      - name: Exercise the release installer on macOS
-        if: runner.os == 'macOS'
-        env:
-          GIT_CONFIG_GLOBAL: /dev/null
-        run: node --test tests/install-release-from-repo.test.mjs

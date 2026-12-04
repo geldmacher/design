@@ -17,7 +17,7 @@ Design helps people ship websites and web apps that feel intentional. Act as a f
 - Keep the Agent Plugins v1 package as the portable skills-only floor; do not emulate hooks, native agents, distribution, or activation.
 - Grok Build (formerly Cursor) enters through `/design`, resolves plugin files from `${CURSOR_PLUGIN_ROOT}`, and may enforce known UI issues before a write. Keep the host key `cursor`. Do not rename `.cursor-plugin/`, `~/.cursor/plugins/local/`, or `${CURSOR_PLUGIN_ROOT}`.
 - Codex enters through `$design`, resolves plugin files from `${PLUGIN_ROOT}`, and reports issues after a change or at Stop. It does not pretend to roll back completed edits.
-- OpenCode 2.1.2 enters through `/design` or `@design`. Skills are registered from the installed package directory. OpenCode configuration and commands are shared. Merge only this plugin's entries and preserve all unrelated settings, skill paths, and commands. See [OpenCode installation](docs/installation.md#3c-install-the-opencode-archive) for deployment and recovery.
+- OpenCode 2.1.2 enters through `/design` or `@design`. Skills are registered from the installed package directory. OpenCode configuration and commands are shared. Merge only this plugin's entries and preserve all unrelated settings, skill paths, and commands. See [OpenCode installation](docs/installation.md#opencode) for deployment and recovery.
 - Do not silently guess an unknown host, provider, or tool contract. Preserve observable host differences.
 - Specialized roles inherit the user's selected parent model. Do not add hidden model overrides or conversation forks.
 
