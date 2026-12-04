@@ -84,6 +84,8 @@ The directory also contains a compact `README.md` and this installation guide.
 
 On macOS, the desktop app can be at `/Applications/Grok Build.app`, `~/Applications/Grok Build.app`, `/Applications/Cursor.app`, or `~/Applications/Cursor.app`. Grok Build resolves files in the loaded package using `${CURSOR_PLUGIN_ROOT}`.
 
+On macOS or Linux, `cursor --version` also confirms the desktop command is available. The `grok` terminal UI uses a different plugin format. The desktop package uses the `preToolUse` hook when trusted by the host.
+
 The release asset is still named `geldmacher-design-cursor-v<version>.zip`. Install the complete extracted directory at:
 
 - macOS/Linux: `~/.cursor/plugins/local/geldmacher-design`
