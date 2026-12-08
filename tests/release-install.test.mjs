@@ -61,6 +61,7 @@ function fixtureRelease(rootDir, built, version) {
     provenance.release_notes_sha256 = sha256(releaseNotes);
   }
   if (slug === "design") {
+    provenance.release_gate = { commands: ["npm run release-check", "git diff --check"], result: "passed" };
     // Design already has published archives with these two assets ordered differently.
     provenance.published_assets = [...names.slice(0, -2), "SHA256SUMS", "provenance.json"];
   }

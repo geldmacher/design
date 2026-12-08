@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.31.1
+
+- Accept the published Design release provenance with both validated release commands when verifying GitHub release ZIPs.
+
 ## 0.31.0
 
 - Bind GitHub release installs to the previewed archive and require a Grok Build source check before applying. Preview rejects unsupported provenance without running the downloaded installer.
