@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.31.0
+
+- Bind GitHub release installs to the previewed archive and require a Grok Build source check before applying. Preview rejects unsupported provenance without running the downloaded installer.
+- Restore the verified GitHub release install, update, and rollback skill alongside the preferred Geldmacher Marketplace.
+
 ## 0.30.0
 
 ### Changed

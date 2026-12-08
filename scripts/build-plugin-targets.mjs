@@ -31,6 +31,7 @@ const nativeShared = [
   "modules/motion.json",
   "scripts/design-cli.mjs",
   "skills/design",
+  "skills/design-install-release",
   "skills/impeccable",
   "skills/motion",
   "src",
@@ -218,6 +219,9 @@ function narrowModules(destination, host) {
   const design = JSON.parse(readFileSync(designPath, "utf8"));
   const impeccablePath = join(destination, "modules", "impeccable.json");
   const impeccable = JSON.parse(readFileSync(impeccablePath, "utf8"));
+  if (host === "agent-plugin") {
+    design.contributes.skills = design.contributes.skills.filter((path) => path !== "skills/design-install-release");
+  }
   if (host === "agent-plugin" || host === "opencode") {
     design.contributes.hooks = [];
     design.contributes.scripts = [
@@ -411,7 +415,7 @@ export function projectDesignSkill(source) {
 }
 
 export const OPENCODE_COMPATIBILITY = "2.1.2";
-export const OPENCODE_SKILLS = Object.freeze(["design", "impeccable", "motion"]);
+export const OPENCODE_SKILLS = Object.freeze(["design", "design-install-release", "impeccable", "motion"]);
 
 export function openCodeCommand(name, description) {
   return `---\ndescription: ${JSON.stringify(description)}\n---\n\nLoad the \`${name}\` skill and apply it to the current request.\n\n$ARGUMENTS\n`;
@@ -432,7 +436,7 @@ export function projectNativeSkill(text, host, allowImplicit) {
   const match = text.match(/^---\n([\s\S]*?)\n---\n/);
   if (!match) throw new Error("Native skill frontmatter is missing.");
   const metadata = YAML.parse(match[1]);
-  if (!["design", "impeccable", "motion"].includes(metadata.name)) throw new Error("Unknown native skill identity.");
+  if (!OPENCODE_SKILLS.includes(metadata.name)) throw new Error("Unknown native skill identity.");
   if (Object.hasOwn(metadata, "disable-model-invocation")) throw new Error("Shared runtime skill contains Cursor-only invocation metadata.");
   if (host === "cursor") text = text.replace(/^---\n/, `---\ndisable-model-invocation: ${!allowImplicit}\n`);
   if (host === "opencode" && !allowImplicit) text = withOpenCodeExplicitSkill(text);
@@ -461,7 +465,7 @@ function writeOpenCodeCommands(destination) {
 }
 
 function adaptNativeSkills(destination, host) {
-  for (const name of ["design", "impeccable", "motion"]) {
+  for (const name of OPENCODE_SKILLS) {
     const root = join(destination, "skills", name);
     const policy = YAML.parse(readFileSync(join(root, "agents", "openai.yaml"), "utf8")).policy;
     const path = join(root, "SKILL.md");
@@ -602,7 +606,7 @@ function validateNative(destination, host, version) {
   const module = JSON.parse(readFileSync(join(destination, "modules", "design-core.json"), "utf8"));
   const expectedHook = host === "cursor" ? "hooks/cursor-hooks.json" : "hooks/hooks.json";
   if (JSON.stringify(module.contributes.hooks) !== JSON.stringify([expectedHook])) throw new Error(`${host} target module hooks drifted`);
-  for (const name of ["design", "impeccable", "motion"]) {
+  for (const name of OPENCODE_SKILLS) {
     const skillRoot = join(destination, "skills", name);
     const { value } = parseSkillFrontmatter(join(skillRoot, "SKILL.md"), `skills/${name}/SKILL.md`);
     const policy = YAML.parse(readFileSync(join(skillRoot, "agents", "openai.yaml"), "utf8"));
@@ -695,7 +699,7 @@ function validateOpenCode(destination, version) {
   const module = JSON.parse(readFileSync(join(destination, "modules", "design-core.json"), "utf8"));
   if (module.contributes.hooks.length !== 0) throw new Error("OpenCode package must not contribute a hook adapter");
   const commands = readdirSync(join(destination, "commands")).sort();
-  if (JSON.stringify(commands) !== JSON.stringify(OPENCODE_SKILLS.map((name) => `${name}.md`))) {
+  if (JSON.stringify(commands) !== JSON.stringify(OPENCODE_SKILLS.map((name) => `${name}.md`).sort())) {
     throw new Error("OpenCode command inventory drifted");
   }
   for (const name of OPENCODE_SKILLS) {

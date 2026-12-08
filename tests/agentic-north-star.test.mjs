@@ -29,11 +29,12 @@ test('root AGENTS.md is the concise shared product contract', () => {
   assert.match(content, /npm run release-check/);
 });
 
-test('all eight skills have scoped metadata and matching native invocation policies', () => {
+test('all source and shipped skills have scoped metadata and matching native invocation policies', () => {
   const expected = [
-    ['skills/design', true], ['skills/impeccable', false], ['skills/motion', false],
+    ['skills/design', true], ['skills/design-install-release', false], ['skills/impeccable', false], ['skills/motion', false],
     ['.agents/skills/verify-impeccable-engine', true],
     ['.agents/skills/deploy-local-plugin', false],
+    ['.agents/skills/install-new-release-from-repo', false],
     ['.agents/skills/release-plugin', false],
     ['.agents/skills/update-impeccable', false],
     ['.agents/skills/update-motion', false],

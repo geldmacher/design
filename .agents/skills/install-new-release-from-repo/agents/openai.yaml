@@ -1,0 +1,5 @@
+interface:
+  display_name: "Install Design Release (legacy)"
+  short_description: "Open the Design release installer from the source repository"
+policy:
+  allow_implicit_invocation: false

@@ -26,7 +26,7 @@ test('stakeholder questionnaire has a first-party command and semantic selection
   assert.match(designSkill, /design-core:stakeholder-questionnaire/);
   assert.match(designSkill, /references\/questionnaire\.md/);
   assert.deepEqual(designModule.source, { type: 'first-party', url: 'urn:geldmacher:design' });
-  assert.deepEqual(designModule.contributes.skills, ['skills/design']);
+  assert.deepEqual(designModule.contributes.skills, ['skills/design', 'skills/design-install-release']);
   assert.deepEqual(designModule.contributes.agents, []);
   assert.deepEqual(designModule.contributes.rules, []);
   assert.deepEqual(designModule.contributes.hooks, ['hooks/cursor-hooks.json', 'hooks/hooks.json']);

@@ -1,6 +1,6 @@
 {
   "name": "geldmacher-design",
-  "version": "0.30.0",
+  "version": "0.31.0",
   "private": true,
   "description": "Plan, build, review, and refine websites and web apps around your product and visual language.",
   "type": "module",
@@ -34,6 +34,7 @@
     "check:links": "node scripts/check-links.mjs",
     "release:plugin": "node scripts/plugin-github-release.mjs",
     "release-check": "npm run build:capabilities -- --check && npm run check:commands && npm run check:targets && npm run check:english && npm run validate && npm run check:links && npm run verify:impeccable-engine -- --all",
+    "install:release": "node scripts/install-release-from-repo.mjs",
     "verify:impeccable-engine": "node .agents/skills/verify-impeccable-engine/scripts/verify.mjs",
     "check:motion-upstream": "node scripts/check-motion-upstream.mjs",
     "prepare:motion-update": "node scripts/prepare-motion-update.mjs",

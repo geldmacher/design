@@ -2,7 +2,7 @@
   "$schema": "./module.schema.json",
   "schemaVersion": 1,
   "id": "design-core",
-  "version": "0.30.0",
+  "version": "0.31.0",
   "source": {
     "type": "first-party",
     "url": "urn:geldmacher:design"
@@ -66,7 +66,8 @@
   ],
   "contributes": {
     "skills": [
-      "skills/design"
+      "skills/design",
+      "skills/design-install-release"
     ],
     "agents": [],
     "rules": [],
