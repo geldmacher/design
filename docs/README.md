@@ -9,6 +9,7 @@ Start with the [main README](../README.md) for a quick start, then choose a [rec
 | Choose a useful starting point and next step | [Recommended workflows](usage.md#recommended-workflows) |
 | Write a focused request and choose relevant checks | [Work efficiently](usage.md#work-efficiently) |
 | Install, update, or recover an installation | [Installation](installation.md) |
+| Clean up an older local or release copy | [Upgrading from older installs](installation.md#upgrading-from-older-installs) |
 | Build or improve an interface | [Usage guide](usage.md) |
 | Implement animations or use free Motion documentation | [Motion examples](usage.md#animate-with-motion) and [host setup](installation.md#bundled-free-motion-documentation) |
 | Review interface changes | [Review examples](usage.md#review-interface-changes) |

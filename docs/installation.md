@@ -8,6 +8,16 @@ Install and update Design from the [Geldmacher Marketplace](https://github.com/g
 
 Use the package key `cursor` for Grok Build (formerly Cursor) desktop, `codex` for Codex, and `opencode` for OpenCode 2.1.2. Design requires Node.js 22 or newer.
 
+## Upgrading from older installs
+
+The Marketplace is the default source on Grok Build, Codex, and OpenCode. Older local copies and release installs are not removed automatically. On Windows, the paths below start at `%USERPROFILE%` instead of `~`.
+
+- Grok Build: Check Customize and keep only the Marketplace copy active. Remove any copy under `~/.cursor/plugins/local/geldmacher-design`. If only `.geldmacher-design.release` is left there, delete that folder before you use the release installer, because otherwise the installer stops with "interrupted state".
+- Codex: Run `codex plugin list`. If `geldmacher-design` also shows up as a personal entry, remove that entry. Optionally delete the old `~/.codex/plugins/geldmacher-design` folder.
+- OpenCode: Run `opencode plugin update 'github:geldmacher/marketplace#main::path:opencode/geldmacher-design'`, then `opencode plugin list`. In `opencode.json` or `opencode.jsonc`, `skills` should not list `~/.config/opencode/geldmacher-design/skills`. Remove a leftover `~/.config/opencode/commands/install-new-release-from-repo.md` if it is present. The OpenCode release command for this plugin is `commands/design-install-release.md`.
+- Start a fresh session and check the source and version.
+
+The same evidence folder can remain beside the Codex and OpenCode packages: `~/.codex/plugins/.geldmacher-design.release` and `~/.config/opencode/.geldmacher-design.release`. Delete it in that case before you retry the release installer.
 
 ## Install or update with the release skill
 
