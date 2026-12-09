@@ -35,7 +35,7 @@ Design uses existing `PRODUCT.md`, `DESIGN.md`, and `.impeccable/` context. Use 
 
 ## Install and update
 
-Install and update this plugin from the [Geldmacher Marketplace](https://github.com/geldmacher/marketplace). Select `geldmacher-design` and follow the steps for your host. For a manual installation or rollback, follow the [verified release ZIP instructions](docs/installation.md#manual-installation). Development checkouts use the separate developer deployment workflow.
+Install and update this plugin from the [Geldmacher Marketplace](https://github.com/geldmacher/marketplace). Select `geldmacher-design` and follow the steps for your host. For a manual installation or rollback, follow the [verified release ZIP instructions](docs/installation.md#manual-installation). Older local copies and release installs are not removed automatically. See [upgrading from older installs](docs/installation.md#upgrading-from-older-installs). Development checkouts use the separate developer deployment workflow.
 
 Design requires Node.js 22 or newer. Grok Build (formerly Cursor) uses `~/.cursor/plugins/local/` for local development.
 
