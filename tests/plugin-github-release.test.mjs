@@ -17,6 +17,7 @@ import { basename, dirname, join, relative, sep } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  assertGitHubReady,
   assertProvenanceShape,
   changedRepositoryPaths,
   completeRelease,
@@ -178,9 +179,15 @@ function createGitHubRunner(state = {}) {
         : { status: 0, stdout: "", stderr: "" };
     }
     if (args[0] === "api") {
-      return releaseState.failApi
-        ? { status: 1, stdout: "", stderr: "network unreachable" }
-        : { status: 0, stdout: "", stderr: "" };
+      if (releaseState.failApi) return { status: 1, stdout: "", stderr: "network unreachable" };
+      if (args[1] !== "repos/geldmacher/design") {
+        return { status: 1, stdout: "", stderr: `unexpected gh api: ${args.join(" ")}` };
+      }
+      return {
+        status: 0,
+        stdout: `${JSON.stringify({ permissions: { admin: false, maintain: false, push: true, pull: true } })}\n`,
+        stderr: "",
+      };
     }
     if (args[0] === "release" && args[1] === "view") {
       if (!releaseState.release) return { status: 1, stdout: "", stderr: "release not found" };
@@ -253,6 +260,65 @@ test("release interfaces are explicit-only, no-argument, and source-only", () =>
   assert.match(skill, /do not bump twice/);
   assert.match(skill + commandText, /--clobber/);
   assert.match(skill + commandText, /force-push/);
+});
+
+test("release readiness accepts a PAT or an App receive-pack and rejects missing write or auth", () => {
+  const origin = "https://x-access-token:supersecret@github.com/geldmacher/design.git";
+  const probes = [];
+  function runner({ authStatus = 0, permissions, probeStatus = 0, probeStderr = "" }) {
+    return (commandName, args, options = {}) => {
+      if (commandName === "git" && args.join(" ") === "remote get-url origin") {
+        return { status: 0, stdout: `${origin}\n`, stderr: "" };
+      }
+      if (commandName === "gh" && args[0] === "auth") {
+        return authStatus === 0
+          ? { status: 0, stdout: "", stderr: "" }
+          : { status: authStatus, stdout: "", stderr: "not authenticated" };
+      }
+      if (commandName === "gh" && args[0] === "api") {
+        assert.equal(args[1], "repos/geldmacher/design");
+        assert.equal(args.includes("user"), false);
+        assert.equal(args.some((arg) => String(arg).includes("viewer")), false);
+        return {
+          status: 0,
+          stdout: `${JSON.stringify({ permissions })}\n`,
+          stderr: "",
+        };
+      }
+      if (commandName === "git" && args[0] === "push") {
+        probes.push(options.env?.GIT_TERMINAL_PROMPT);
+        assert.deepEqual(args, ["push", "--dry-run", "--porcelain", "origin", "HEAD:refs/heads/dg-release-readiness-probe"]);
+        return { status: probeStatus, stdout: "", stderr: probeStderr };
+      }
+      return { status: 1, stdout: "", stderr: `unexpected ${commandName} ${args.join(" ")}` };
+    };
+  }
+
+  probes.length = 0;
+  assertGitHubReady("/tmp/unused", runner({ permissions: { admin: false, maintain: false, push: true, pull: true } }));
+  assert.equal(probes.length, 0);
+
+  probes.length = 0;
+  assertGitHubReady("/tmp/unused", runner({
+    permissions: { admin: false, maintain: false, push: false, triage: false, pull: false },
+  }));
+  assert.deepEqual(probes, ["0"]);
+
+  assert.throws(() => assertGitHubReady("/tmp/unused", runner({
+    permissions: { admin: false, maintain: false, push: false, triage: false, pull: false },
+    probeStatus: 1,
+    probeStderr: "remote: Permission to geldmacher/design.git denied to app\nfatal: unable to access 'https://x-access-token:supersecret@github.com/geldmacher/design/': The requested URL returned error: 403",
+  })), (error) => {
+    assert.equal(error.message, "GitHub credentials lack write access to geldmacher/design; releases need contents:write");
+    assert.equal(error.message.includes("supersecret"), false);
+    assert.equal(error.message.includes("x-access-token"), false);
+    return true;
+  });
+
+  assert.throws(() => assertGitHubReady("/tmp/unused", runner({
+    authStatus: 1,
+    permissions: { push: true },
+  })), /GitHub authentication failed: not authenticated/);
 });
 
 test("repository normalization and changelog cutting never choose a version", () => {

@@ -359,21 +359,54 @@ function ghResult(runner, args, root) {
   return runner("gh", args, { cwd: root });
 }
 
-function assertGitHubReady(root, runner) {
+const releaseReadinessProbeRef = "refs/heads/dg-release-readiness-probe";
+
+function redactReleaseSecret(text) {
+  return asText(text)
+    .replace(/https?:\/\/[^\s'"]+@github\.com\/[^\s'"]+/gi, "https://github.com/[redacted]")
+    .replace(/\b(?:gh[opusr]_|github_pat_|ghs_)[A-Za-z0-9_]+/g, "[redacted]")
+    .replace(/x-access-token:[^\s@'"]+/gi, "x-access-token:[redacted]")
+    .replace(/Authorization:\s*\S+/gi, "Authorization: [redacted]");
+}
+
+function repositoryPermissionsAllowWrite(document) {
+  const permissions = document?.permissions;
+  if (!permissions || typeof permissions !== "object" || Array.isArray(permissions)) return false;
+  return permissions.push === true || permissions.maintain === true || permissions.admin === true;
+}
+
+export function assertGitHubReady(root, runner = defaultRunner) {
+  const repository = normalizeRepository(git(root, ["remote", "get-url", "origin"], runner));
   const auth = ghResult(runner, ["auth", "status", "--hostname", "github.com"], root);
-  // REST /user is unavailable to GitHub App installation tokens (Cursor cloud agents).
-  // GraphQL viewer works for both classic PATs and App installation tokens.
-  const api = ghResult(runner, [
-    "api", "graphql",
-    "--hostname", "github.com",
-    "-f", "query=query { viewer { login } }",
-  ], root);
-  const apiMessage = `${asText(api.stderr)}\n${asText(api.stdout)}`.trim();
+  const api = ghResult(runner, ["api", `repos/${repository}`, "--hostname", "github.com"], root);
+  const apiMessage = redactReleaseSecret(`${asText(api.stderr)}\n${asText(api.stdout)}`.trim());
   if (api.status !== 0 && /connect|network|resolve|timed? out|unreachable/i.test(apiMessage)) {
     throw new Error(`GitHub is unreachable from this release environment: ${apiMessage}`);
   }
-  if (auth.status !== 0) throw new Error(`GitHub authentication failed: ${asText(auth.stderr || auth.stdout).trim()}`);
+  if (auth.status !== 0) throw new Error(`GitHub authentication failed: ${redactReleaseSecret(asText(auth.stderr || auth.stdout).trim())}`);
   if (api.status !== 0) throw new Error(`GitHub API access failed: ${apiMessage}`);
+  let document;
+  try {
+    document = JSON.parse(asText(api.stdout));
+  } catch {
+    throw new Error("GitHub API access failed: repository response is not JSON");
+  }
+  // A GitHub App installation token can push and publish releases while this
+  // object is entirely false. A true push, maintain, or admin flag is enough
+  // for a PAT; otherwise a dry-run receive-pack is the write check.
+  if (repositoryPermissionsAllowWrite(document)) return;
+  const probe = runner("git", [
+    "push", "--dry-run", "--porcelain", "origin", `HEAD:${releaseReadinessProbeRef}`,
+  ], {
+    cwd: root,
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+  });
+  if (probe.status === 0) return;
+  const detail = redactReleaseSecret([asText(probe.stderr), asText(probe.stdout), probe.error?.message ?? ""].join("\n").trim());
+  if (/403|denied|not allowed|authentication|authorization|terminal prompts disabled|could not read (?:username|password)/i.test(detail)) {
+    throw new Error(`GitHub credentials lack write access to ${repository}; releases need contents:write`);
+  }
+  throw new Error(`GitHub write probe failed for ${repository}: ${detail}`);
 }
 
 function remoteBranchCommit(root, runner) {
