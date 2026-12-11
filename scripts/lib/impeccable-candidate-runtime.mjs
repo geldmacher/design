@@ -59,10 +59,17 @@ export function verifyCandidateRuntime(root, projection, destinations) {
         writeFileSync(join(project, 'Card.html'), content);
         const event = { cwd: project, session_id: 'candidate', tool_name: 'Write', tool_input: { file_path: join(project, 'Card.html'), content } };
         const adapter = join(target, 'hooks', host === 'cursor' ? 'impeccable-plugin-hook.mjs' : 'impeccable-codex-hook.mjs');
-        const post = JSON.parse(run(adapter, [], JSON.stringify({ ...event, hook_event_name: host === 'cursor' ? 'preToolUse' : 'PostToolUse' })));
-        if (host === 'cursor' && (post.permission !== 'deny' || !post.user_message?.includes('side-tab'))) throw new Error('Candidate Cursor denial missing.');
+        const postStdout = run(adapter, [], JSON.stringify({ ...event, hook_event_name: host === 'cursor' ? 'preToolUse' : 'PostToolUse' }));
+        if (host === 'cursor') {
+          const post = JSON.parse(postStdout);
+          if (post.permission !== 'deny' || !post.user_message?.includes('side-tab')) throw new Error('Candidate Cursor denial missing.');
+        }
         if (host === 'codex') {
-          if (post.hookSpecificOutput?.hookEventName !== 'PostToolUse') throw new Error('Candidate Codex post-edit contract missing.');
+          if (postStdout.trim()) {
+            const post = JSON.parse(postStdout);
+            if (post.hookSpecificOutput?.hookEventName !== 'PostToolUse') throw new Error('Candidate Codex post-edit contract missing.');
+            if (/side-tab/i.test(post.hookSpecificOutput?.additionalContext || '')) throw new Error('Candidate Codex reported a deferred finding on PostToolUse.');
+          }
           const stopEvent = JSON.stringify({ cwd: project, hook_event_name: 'Stop', session_id: 'candidate' });
           const stop = JSON.parse(run(adapter, [], stopEvent));
           if (stop.decision !== 'block' || !stop.reason?.includes('side-tab') || run(adapter, [], stopEvent).trim()) throw new Error('Candidate Codex Stop contract missing.');

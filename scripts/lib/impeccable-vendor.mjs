@@ -131,54 +131,46 @@ export function transformSkillFile(relativePath, original, version) {
       "Use the DESIGN.md format defined below:",
       "self-contained DESIGN.md format",
     );
+    const readerLimits = [
+      "### Supported values and reader limits",
+      "",
+      "Frontmatter is optional. When present, open and close it with `---` on its own line, before the document body. Use two-space indentation, scalar values, and nested mappings. Quote CSS strings, token references, and strings containing punctuation. The bundled readers are limited YAML readers: do not author arrays, anchors, aliases, tags, multiline scalars, or duplicate keys. They are not validators for arbitrary YAML and may ignore unsupported content. Keep one canonical section of each kind; merge existing repeated sections only with the user's approval.",
+      "",
+      "| Field | Authoring contract |",
+      "|---|---|",
+      "| `name`, `description` | Project title and optional short description, as strings. A seed may contain only these fields. |",
+      "| `colors` | Named primitive CSS color strings; keep the project's authoritative color space. |",
+      "| `typography` | Named role mappings. `fontFamily`, `fontSize`, `letterSpacing`, `fontFeature`, and `fontVariation` are strings; `fontWeight` is numeric; `lineHeight` is a number or CSS string. Include only established properties. |",
+      "| `rounded`, `spacing` | Named CSS length strings; spacing may also contain unitless numeric counts or ratios. |",
+      "| `components` | Named variant mappings with the properties listed below. Values are CSS strings or references to existing primitive tokens; `typography` may reference a complete typography role. |",
+      "",
+      "Preserve valid project CSS expressions such as `clamp(2.5rem, 7vw, 4.5rem)`, `normal`, and multi-value padding. The parser retains these values; each consumer uses only the fields it supports. The detector understands colors, fonts, radii, and font-size evidence, not the complete document. A fully fluid type scale does not establish a discrete font-size allowlist. The panel shows colors, typography, radii, and sidecar component snippets; it is not a complete CSS or token-reference renderer. Neither consumer certifies external format compatibility.",
+      "",
+      "Every `{path.to.token}` must resolve to an existing field in the same frontmatter. Author primitive values directly, without aliases or reference cycles. Preserve unknown existing sections and fields when refreshing a document, but do not claim the bundled readers interpret them. Do not invent values merely to populate the schema.",
+      "",
+    ].join("\n");
     const replacements = [
-      ["Use the canonical headings below so the file remains portable across DESIGN.md-aware tools.", "Use the canonical headings below so the bundled readers can identify each section. This is the plugin's supported authoring format; other tools may accept a different subset."],
-      ["The YAML frontmatter is the machine-readable layer. It's what Stitch's linter validates and what the live panel renders tiles from. Keep it tight; every entry should correspond to a token the project actually uses.", "The YAML frontmatter is the machine-readable layer consumed by the bundled parser, design-system panel, and detector. Keep it tight; every entry should correspond to a token the project actually uses."],
+      ["keep exact header names for tooling, and preserve unknown sections while putting new guidance in canonical sections.", "keep exact header names so the bundled readers can identify each section, and preserve unknown sections while putting new guidance in canonical sections. This is the plugin's supported authoring format; other tools may accept a different subset."],
+      ["Keep the YAML frontmatter tight so every entry matches a token the project actually uses:", "The YAML frontmatter is the machine-readable layer consumed by the bundled parser, design-system panel, and detector. Keep it tight; every entry should correspond to a token the project actually uses."],
       ['  primary: "#b8422e"', '  primary: "#b8422e"\n  primary-deep: "#8b3020"'],
-      ["  body:\n    # ...", '  body:\n    fontFamily: "Georgia, serif"\n    fontSize: "1rem"\n    fontWeight: 400\n    lineHeight: 1.5'],
-      ["Rules that matter:", [
-        "### Supported values and reader limits",
-        "",
-        "Frontmatter is optional. When present, open and close it with `---` on its own line, before the document body. Use two-space indentation, scalar values, and nested mappings. Quote CSS strings, token references, and strings containing punctuation. The bundled readers are limited YAML readers: do not author arrays, anchors, aliases, tags, multiline scalars, or duplicate keys. They are not validators for arbitrary YAML and may ignore unsupported content. Keep one canonical section of each kind; merge existing repeated sections only with the user's approval.",
-        "",
-        "| Field | Authoring contract |",
-        "|---|---|",
-        "| `name`, `description` | Project title and optional short description, as strings. A seed may contain only these fields. |",
-        "| `colors` | Named primitive CSS color strings; keep the project's authoritative color space. |",
-        "| `typography` | Named role mappings. `fontFamily`, `fontSize`, `letterSpacing`, `fontFeature`, and `fontVariation` are strings; `fontWeight` is numeric; `lineHeight` is a number or CSS string. Include only established properties. |",
-        "| `rounded`, `spacing` | Named CSS length strings; spacing may also contain unitless numeric counts or ratios. |",
-        "| `components` | Named variant mappings with the properties listed below. Values are CSS strings or references to existing primitive tokens; `typography` may reference a complete typography role. |",
-        "",
-        "Preserve valid project CSS expressions such as `clamp(2.5rem, 7vw, 4.5rem)`, `normal`, and multi-value padding. The parser retains these values; each consumer uses only the fields it supports. The detector understands colors, fonts, radii, and font-size evidence, not the complete document. A fully fluid type scale does not establish a discrete font-size allowlist. The panel shows colors, typography, radii, and sidecar component snippets; it is not a complete CSS or token-reference renderer. Neither consumer certifies external format compatibility.",
-        "",
-        "Every `{path.to.token}` must resolve to an existing field in the same frontmatter. Author primitive values directly, without aliases or reference cycles. Preserve unknown existing sections and fields when refreshing a document, but do not claim the bundled readers interpret them. Do not invent values merely to populate the schema.",
-        "",
-        "Rules that matter:",
-      ].join("\n")],
-      ["Components may reference primitives; primitives may not reference each other.", "Components may reference primitives or a complete typography role; primitives contain literal values."],
-      ["Don't rename to Material defaults.", "Do not rename established tokens to generic role defaults."],
-      ["Group into Primary / Secondary / Tertiary / Neutral (the Material-derived roles Stitch uses).", "Describe the actual semantic roles, such as primary, secondary, tertiary, or neutral."],
-      ["Map observed sizes and weights to the Material hierarchy (display / headline / title / body / label).", "Describe observed sizes and weights by their actual roles, such as display, headline, title, body, or label, preserving established names."],
-      ["This is the machine-readable layer: what the live panel and Stitch's linter consume.", "This is the machine-readable layer used by the bundled consumers described above."],
-      ["If a variant needs a property Stitch's 8-prop set doesn't cover", "If a variant needs a property outside the eight component properties listed above"],
-      ["carries **what Stitch's schema can't hold**", "carries **extensions outside the frontmatter token groups**"],
-      ["Components still carry full HTML/CSS because Stitch's 8-prop set can't hold them.", "Components still carry self-contained HTML/CSS for the panel; frontmatter references alone do not render snippets."],
-      ['"primary":        { "role": "primary",  "displayName": "Editorial Magenta", "canonical": "oklch(60% 0.25 350)", "tonalRamp": ["...", "...", "..."] },', '"primary": { "role": "primary", "displayName": "Primary accent" },'],
-      ['"cool-paper": { "role": "neutral",  "displayName": "Cool Paper",    "canonical": "oklch(96% 0.005 230)", "tonalRamp": ["...", "...", "..."] }', '"neutral-bg": { "role": "neutral", "displayName": "Neutral background" }'],
-      [".ds-btn-primary { background: #191c1d; color: #fff; padding: 16px 48px; letter-spacing: 0.05em; text-transform: uppercase; font-weight: 500; border: none; border-radius: 0; transition: background 0.2s, transform 0.2s; } .ds-btn-primary:hover { background: oklch(60% 0.25 350); transform: translateY(-2px); }", ".ds-btn-primary { background: #b8422e; color: #faf7f2; padding: 16px 48px; font-family: Georgia, serif; border: none; border-radius: 4px; } .ds-btn-primary:hover { background: #8b3020; } .ds-btn-primary:focus-visible { outline: 2px solid #b8422e; outline-offset: 3px; }"],
-      ["- **Match the spec.** Use its eight canonical sections in order", "- **Follow the bundled format.** Use the eight canonical sections in order"],
-      ["Stitch's own outputs use them heavily (\"The No-Line Rule\", \"The Ghost Border Fallback\"). Aim for 1-3 per section.", "Include a named rule only when it captures an established, reusable constraint; do not invent rules to fill a quota."],
-      ["Primary / Secondary / Tertiary / Neutral is the spec ordering.", "Use the role names that fit the product; do not invent missing roles or impose a foreign palette."],
-      ["Don't invent frontmatter token groups outside Stitch's schema (no `motion:`, `breakpoints:`, `shadows:` at the top level). Stitch's Zod schema only accepts `colors`, `typography`, `rounded`, `spacing`, `components`. Anything else belongs in the sidecar's `extensions`.", "Keep authored primitive token groups to `colors`, `typography`, `rounded`, `spacing`, and `components`. Motion, breakpoints, and shadows belong in the documented sidecar `extensions`, not new top-level token groups. Preserve unfamiliar existing content without promising that the plugin consumes it."],
+      ["Frontmatter rules:", `${readerLimits}Frontmatter rules:`],
+      ["Components may reference primitives with `{path.to.token}` (such as `{colors.primary}` or `{rounded.md}`); primitives may not reference each other.", "Components may reference primitives or a complete typography role with `{path.to.token}` (such as `{colors.primary}`, `{rounded.md}`, or `{typography.body}`); primitives contain literal values."],
+      ["instead of renaming to Material defaults", "instead of renaming established tokens to generic role defaults"],
+      ["Only `colors`, `typography`, `rounded`, `spacing`, and `components` (no top-level `motion:`, `breakpoints:`, or `shadows:`; those belong in the sidecar's `extensions`).", "Only `colors`, `typography`, `rounded`, `spacing`, and `components`. Motion, breakpoints, and shadows belong in the documented sidecar `extensions`, not new top-level token groups. Preserve unfamiliar existing content without promising that the plugin consumes it."],
+      ["Group by role (Primary, Secondary, Tertiary, Neutral); omit Secondary and Tertiary if only one accent exists.", "Describe the actual semantic roles, such as primary, secondary, tertiary, or neutral, and omit roles the product does not use."],
+      ["Map observed sizes and weights to display, headline, title, body, and label roles with families and scale ratio.", "Describe observed sizes and weights by their actual roles, such as display, headline, title, body, or label, preserving established names."],
+      ["**The [Rule Name] Rule.** [Memorable visual doctrine, aiming for 1 to 3 per section.]", "**The [Rule Name] Rule.** [Include a named rule only when it captures an established, reusable constraint; do not invent rules to fill a quota.]"],
+      ["The sidecar extends frontmatter with what Stitch's schema cannot hold:", "The sidecar extends frontmatter with extensions outside the frontmatter token groups:"],
+      [".ds-btn-primary { background: #191c1d; color: #fff; padding: 16px 48px; border: none; transition: background 0.2s; } .ds-btn-primary:hover { background: oklch(60% 0.25 350); }", ".ds-btn-primary { background: #b8422e; color: #faf7f2; padding: 16px 48px; font-family: Georgia, serif; border: none; border-radius: 4px; } .ds-btn-primary:hover { background: #8b3020; } .ds-btn-primary:focus-visible { outline: 2px solid #b8422e; outline-offset: 3px; }"],
+      ["Write minimal frontmatter (`name` and `description` only; skip `.impeccable/design.json`)", "Write minimal frontmatter (`name` and `description` only). Skip the `.impeccable/design.json` sidecar in seed mode"],
     ];
     for (const [before, after] of replacements) text = mustReplace(text, before, after, `document guidance: ${before}`);
     operations.push("inline-design-document-format");
   }
   if (relativePath === "reference/critique.md" || relativePath === "reference/critique-rubric.md") {
     const replacements = relativePath === "reference/critique.md" ? [
-      ["**Nielsen heuristics**", "**Usability criteria**"],
-      ["report checklist failures and decision points with >4 visible options.", "report evidence of avoidable remembering, unclear grouping, or difficult comparison in the user's task."],
-      ["Present the Nielsen's 10 heuristics scores as a table:", "Present the ten usability criteria scores as a table:"],
+      ["**Nielsen heuristics:**", "**Usability criteria**:"],
+      ["report checklist failures and decision points with more than four visible options.", "report evidence of avoidable remembering, unclear grouping, or difficult comparison in the user's task."],
     ] : [
       ["Presenting 10+ choices at once with no hierarchy.", "Presenting poorly distinguished choices with no hierarchy or meaningful grouping, making the relevant action hard to find."],
       ["Score each of Nielsen's 10 Usability Heuristics on a 0–4 scale.", "Score each of the ten usability criteria below on a 0–4 scale."],
@@ -211,8 +203,8 @@ export function transformSkillFile(relativePath, original, version) {
     if (relativePath === "reference/critique.md") {
       text = mustReplace(
         text,
-        "(`Saved to Impeccable: <link>`, `Not saved to Impeccable: <reason>` or `Keep this critique's history: impeccable login`)",
-        "(`Saved to Impeccable: <link>` or `Not saved to Impeccable: <reason>`)",
+        "Echo any `Saved to Impeccable: <link>`, `Not saved to Impeccable: <reason>`, or the Pro history line (including detect's `savedTo`) word for word",
+        "Echo any `Saved to Impeccable: <link>` or `Not saved to Impeccable: <reason>` word for word",
         "critique save stays on this machine",
       );
       operations.push("local-report-without-sign-in");
@@ -221,93 +213,104 @@ export function transformSkillFile(relativePath, original, version) {
   if (compareVersions(version, "4.2.2") >= 0 && ["reference/hooks.md", "reference/doctor.md"].includes(relativePath)) {
     const replacements = relativePath === "reference/hooks.md" ? [
   [
-    "This command toggles the hook **per project** by editing `.impeccable/config.json` (the unified Impeccable config; hook runtime settings live under its `hook` key, and shared detector ignores live under `detector`). Per-developer overrides, including the install consent decision (`hook.consent`) the CLI records, live in the gitignored `.impeccable/config.local.json`. Set `hook.enabled: false` to turn the hook off, `hook.quiet: true` to silence the clean/pending acks, or `hook.auditLog` to a file path for an NDJSON log. The legacy `IMPECCABLE_HOOK_DISABLED`, `IMPECCABLE_HOOK_QUIET`, and `IMPECCABLE_HOOK_LOG` env vars are still honored and override these config values when set.",
-    "This command toggles plugin hooks per project through `.impeccable/config.json`. `.impeccable/config.local.json` overrides shared values. Hook administration never writes host manifests or records standalone installation consent. `hook.enabled` must be explicitly true; malformed configuration produces a visible diagnostic and skips enforcement."
+    "Developer overrides and install consent (`hook.consent`) live in gitignored `.impeccable/config.local.json`. Legacy env overrides (`IMPECCABLE_HOOK_DISABLED`, `IMPECCABLE_HOOK_QUIET`, `IMPECCABLE_HOOK_LOG`) still win when set.",
+    "`.impeccable/config.local.json` overrides shared values. Hook administration never writes host manifests or records standalone installation consent. `hook.enabled` must be explicitly true; malformed configuration produces a visible diagnostic and skips enforcement. The plugin does not honor `IMPECCABLE_HOOK_DISABLED`."
   ],
   [
-    "Supported harnesses: Claude Code (`.claude/settings.local.json` for a project-scope install; `$CLAUDE_CONFIG_DIR/settings.json` for a user-scope install, defaulting to `~/.claude/settings.json`; a project hook moved into shared `.claude/settings.json` is honored in place too), Codex (`.codex/hooks.json` in the project; `$CODEX_HOME/hooks.json`, default `~/.codex/hooks.json`, for a user-scope install), Cursor (`.cursor/hooks.json` in the project; `~/.cursor/hooks.json` for a user-scope install), Grok Build (`.grok/hooks/impeccable.json` in the project, which requires `/hooks-trust` or `--trust`; the personal `~/.grok/hooks/impeccable.json` for a user-scope install), GitHub Copilot (`.github/hooks/impeccable.json` in the project, a team-shared committed file that both the Copilot CLI and the cloud agent read), and Hermes Agent (the `impeccable-design-hook` plugin in `~/.hermes/plugins/`; the user enables it once with `hermes plugins enable impeccable-design-hook`; a project install's launcher runs only in a project Hermes trusts, via `hermes skills trust`). For the Copilot CLI, repo-level hooks fire once `.github/hooks/impeccable.json` is committed to the repository's default branch.",
-    "Geldmacher Design provides Cursor pre-write and Codex post-write/Stop adapters registered by the plugin. Project-local Impeccable installations and hook manifests are conflicts to diagnose. Agent Plugins v1 has no native hook integration."
+    "On Claude Code, Codex, Grok Build TUI (scan `end_turn` only; skip `reason: \"shutdown\"`), and Hermes Agent (`pre_verify`), the Stop pass runs automatically; Grok Build and GitHub Copilot run the full detector per edit because their stop events do not return model context.",
+    "Geldmacher Design provides Grok Build (formerly Cursor) pre-write and Codex post-write/Stop adapters registered by the plugin. Grok Build (formerly Cursor) uses `preToolUse` to block bad proposed writes before they land and stays silent when it allows a clean write. Codex runs the Stop deep pass over touched UI files. Project-local Impeccable installations and hook manifests are conflicts to diagnose. Agent Plugins v1 has no native hook integration."
   ],
   [
-    "When there is no project Claude skill, `hooks on` looks for `skills/impeccable/scripts/impeccable` inside `CLAUDE_CONFIG_DIR` (default `~/.claude`) and writes the hook into that account's `settings.json`, using the installed launcher's absolute path. Relative account directories resolve against the caller's working directory. An explicit account directory is exclusive: another account's default skill and settings are never substituted. Status and context read the same account settings. If no design harness can be wired, `hooks on` says so, reports skipped invalid settings or the missing skill lookup paths, and gives the next step.",
-    "Design does not consult CLAUDE_CONFIG_DIR and does not write a user-scope Claude Code settings file. Hook activation changes canonical `.impeccable/` configuration for the registered Cursor and Codex adapters."
-  ],
-  [
-    "Status checks the current event entries and matchers in each manifest, including the Stop pass where supported. Claude Code counts as wired when either project settings file (or its user settings file) contains the current entries. A legacy command, partial manifest, or missing file is reported as not wired. If enabled in config but no design harness is wired, status says so and gives `impeccable hooks on` as the repair command. An installed and enabled Hermes design-hook plugin also counts as wired; `on` acknowledges it without changing the plugin configuration. Wiring confirms the manifest entries; harness trust requirements and session reloads still apply.",
-    "Status reports the plugin adapter's canonical configuration and any project-install conflicts. It does not read harness manifests, Claude account settings, or another agent's plugin directory, and it does not repair them."
-  ],
-  [
-    "When `hook.consent` is `\"accepted\"` in the project's `config.local.json` and the hook is enabled, `impeccable context` restores missing or stale entries for installed harness skills and reports repairs in one line. Shared config consent does not authorize this write. Automatic repair preserves unrelated settings and hooks and leaves malformed manifests alone. Without local consent, context writes no manifests and keeps `MANUAL_DETECTOR_REQUIRED`, naming the missing or stale harness wiring. Explicitly disabled hooks stay disabled.",
-    "Design does not record standalone hook consent. `impeccable context` does not write or repair host manifests, even when a previous install left `hook.consent` set to `accepted`. A missing Design adapter still produces `MANUAL_DETECTOR_REQUIRED`. Explicitly disabled hooks stay disabled."
-  ],
-  [
-    "| `status` | Print current state, shared/local config paths, ignored rules / files / values, env override, and actual manifest wiring for each harness. |",
+    "| `status` | Print hook state, shared/local config paths, ignores, env overrides, and actual manifest wiring per harness. |",
     "| `status` | Print plugin hook configuration and project-install conflicts. It does not report harness manifest wiring. |"
   ],
   [
-    "| `on` | Set `enabled: true` in `.impeccable/config.json`, record local hook consent as accepted, and install/repair provider hook manifests when the skill is installed. |",
+    "| `on` | Set `hook.enabled: true`, record local consent as accepted, and install or repair manifests for installed skills. |",
     "| `on` | Enable the already registered plugin adapter in canonical configuration; leave host manifests unchanged. |"
   ],
   [
-    "| `reset` | Delete the project config, dedup cache, and Cursor pending queue, and remove the hook's entries from every provider manifest `on` installs, the committed Copilot file included (a team-shared `settings.json` that `on` never writes is never touched). |",
+    "| `reset` | Remove project config, dedup cache, Grok Build pending queue, and hook entries from every manifest `on` manages (never touches team-shared `.claude/settings.json`). |",
     "| `reset` | Remove hook settings, detector ignores, dedup cache and pending queue within `.impeccable/`; preserve other settings and every host manifest. |"
   ],
   [
-    "- If `.impeccable/config.json` or `.impeccable/config.local.json` is unreadable or malformed, the hook ignores that file and uses the remaining valid config/defaults. `impeccable hooks status` will show malformed files as ignored.",
+    "3. On `on`, report what was installed or repaired. If no skill folders were found or settings were skipped, surface that without claiming the hook will run; otherwise note that the harness must reload settings and satisfy trust requirements. On Hermes Agent, `on` cannot install or enable the plugin: if `impeccable context` printed `MANUAL_DETECTOR_REQUIRED`, tell the user to run `npx impeccable install` and `hermes plugins enable impeccable-design-hook`.",
+    "3. On `on`, report that only `.impeccable/` changed and the registered Grok Build (formerly Cursor) or Codex adapter is enabled. Do not claim a host manifest was installed, and do not send the user to a standalone installer or another agent host."
+  ],
+  [
+    "- **Unsure**: leave it standing with a one-line reason; ask only when you cannot decide.",
+    "- **Unsure**: leave it standing with a one-line reason. Ask the user only when you genuinely cannot decide."
+  ],
+  [
+    "- **Trust disclosure**: when asked, state plainly that the hook runs the engine unsandboxed with the agent's environment and network access (including in the Copilot cloud agent once `.github/hooks/impeccable.json` is committed), and that the launcher verifies downloaded binaries against `.cursor/skills/impeccable/scripts/engine-checksums.txt` before first run; **never** call it sandboxed.",
+    "- When a user asks how far to trust the hook, say it runs the verified in-package engine with the agent's environment. It does not download a binary. Do not call it sandboxed."
+  ],
+  [
+    "- Post-edit hooks emit reminders and never block writes (only legacy Grok Build `preToolUse` gates block until migrated).",
+    "- On **Grok Build (formerly Cursor)**, `preToolUse` checks proposed Write/Edit/Shell write content and denies only when the real detector finds an issue. The denial message is visible to the agent as the tool error, so the agent can reconsider before the bad write lands. Claude Code, Codex, and GitHub Copilot do not block the edit; they emit a post-edit reminder instead. Disabling stops both blocking and reminders."
+  ],
+  [
+    "- Malformed `.impeccable/config.json` or `config.local.json` files are ignored gracefully and flagged by `impeccable hooks status`.",
     "- Malformed shared or local configuration produces a visible diagnostic and skips enforcement. Repair requires a deliberate edit; valid defaults never hide the failure."
   ],
   [
-    "- If the user asks to \"disable the hook\" globally, lead with `/impeccable hooks off` (persistent for this project; writes `hook.enabled: false` to config). The legacy `IMPECCABLE_HOOK_DISABLED=1` env var also works as a one-shot override that follows the shell.",
+    "- For project-wide disable requests, lead with `/impeccable hooks off` (`IMPECCABLE_HOOK_DISABLED=1` overrides a single shell).",
     "- Use `/impeccable hooks off` to disable plugin hooks for this project. The plugin uses canonical configuration and does not honor the standalone IMPECCABLE_HOOK_DISABLED override."
   ]
 ] : [
   [
-    "Report and repair drift between this project's Impeccable artifacts and what the installed version reads: PRODUCT.md, DESIGN.md and its `.impeccable/design.json` sidecar, `.impeccable/config.json`, persisted surface briefs, and the design hook.",
-    "Report drift in this project's canonical Impeccable context and propose bounded repairs. The plugin doctor is read-only; project migrations require explicit user authorization before edits."
+    "Report and repair drift between this project's Impeccable artifacts (PRODUCT.md, DESIGN.md, `.impeccable/design.json`, `.impeccable/config.json`, surface briefs, and the design hook) and what the installed version reads.",
+    "Report drift in this project's canonical Impeccable context and propose bounded repairs. The plugin doctor is read-only; project migrations require explicit user authorization before editing."
   ],
   [
-    "- **Tool version.** The installed skill is older than the published one. `impeccable context` reports that at boot as `UPDATE_AVAILABLE` and `npx impeccable update` fixes it, or the harness's plugin manager for a plugin install. Not this command's job.",
-    "- **Tool version.** The plugin bundles a pinned skill and engine. Runtime update checks and self-update are disabled. Updating the bundle is a separate Design maintainer task."
+    "Keep three kinds of drift separate: **tool version** (`UPDATE_AVAILABLE` at boot; fixed by `npx impeccable update` or the plugin manager, not doctor), **schema drift** (old fields, missing expected fields, retired paths; mostly auto-repaired here), and **truth drift** (code outgrew the docs; hand a specific gap to `document` for DESIGN.md or `init` for PRODUCT.md).",
+    "Keep three kinds of drift separate: **tool version** (the plugin bundles a pinned skill and engine; runtime update checks and self-update are disabled; updating the bundle is a separate Design maintainer task), **schema drift** (report fields and files from older versions, then describe proposed changes; do not migrate project context automatically), and **truth drift** (the code moved on and the document no longer describes it; hand a specific gap to `document` for DESIGN.md or `init` for PRODUCT.md)."
   ],
   [
-    "- **Schema drift.** An artifact was written by an older Impeccable: fields nothing reads, fields now expected, files in retired locations. Mechanical, and this command repairs most of it.",
-    "- **Schema drift.** Report fields and files from older versions, then describe proposed changes. Do not migrate project context automatically."
-  ],
-  [
-    "- **`auto`** carries no decision. Run `.cursor/skills/impeccable/scripts/impeccable doctor --fix` once to apply these, then report what it moved in one line. Do not ask permission first, and do not ask about them afterward.",
+    "- **`auto`**: run `.cursor/skills/impeccable/scripts/impeccable doctor --fix` once without asking permission, then report what moved in one line.",
     "- **`auto`** labels a proposed mechanical migration, not authorization. Explain the affected files and exact change, then obtain explicit user authorization before editing. Plugin doctor does not accept `--fix`."
   ],
   [
-    "`impeccable context` reports the cheap subset of these findings at session start, throttled to once a week per project. Set `\"stalenessCheck\": false` in `.impeccable/config.json` to silence that, or `IMPECCABLE_NO_STALENESS_CHECK=1` for one session. This command still works with the check disabled, and that is the combination to suggest for a user who wants the report only when they ask for it.",
-    "`impeccable context` reports the cheap subset at session start. Its notice cache is isolated per invocation and removed afterward; report findings once per task. Set `\"stalenessCheck\": false` in `.impeccable/config.json` or `IMPECCABLE_NO_STALENESS_CHECK=1` to disable that check. Explicit doctor remains available."
+    "`impeccable context` runs a weekly cheap subset at boot. Silence it via `\"stalenessCheck\": false` in `.impeccable/config.json` or `IMPECCABLE_NO_STALENESS_CHECK=1` (`doctor` still runs on demand). The launcher uses its bundled or once-downloaded binary with no Node runtime needed.",
+    "`impeccable context` reports the cheap subset at session start. Its notice cache is isolated per invocation and removed afterward; report findings once per task. Set `\"stalenessCheck\": false` in `.impeccable/config.json` or `IMPECCABLE_NO_STALENESS_CHECK=1` to disable that check. Explicit doctor remains available. The plugin launcher requires Node.js 22 or newer and runs only the verified platform engine bundled in this plugin."
   ]
 ];
     for (const [before, after] of replacements) text = mustReplace(text, before, after, `plugin maintenance contract: ${before}`);
-    if (relativePath === "reference/hooks.md" && compareVersions(version, "4.5.0") >= 0) {
-      text = mustReplace(text,
-        "Gemini installs session and completion hooks in `.gemini/settings.json`, merged into the settings already there (comments are tolerated; a commented file is backed up to `settings.json.bak` before the rewrite, and a file that is not valid JSON is left alone). It does not install a per-edit detector hook. The `BeforeTool` hook only rewrites shell commands that run `build-phase`, and only on macOS and Linux; on Windows (where Gemini runs hooks through PowerShell) no session id reaches the shell, so a comp build is not tied to the session and the completion reminder stays silent.\n\n",
+    if (relativePath === "reference/hooks.md") {
+      text = replaceSection(text, "**Supported harnesses and manifests:**", "## Routing", [
+        "Design does not consult CLAUDE_CONFIG_DIR and does not write a user-scope Claude Code settings file. Hook activation changes canonical `.impeccable/` configuration for the registered Grok Build (formerly Cursor) and Codex adapters.",
         "",
-        "standalone Gemini hooks");
+        "Status reports the plugin adapter's canonical configuration and any project-install conflicts. It does not read harness manifests, Claude account settings, or another agent's plugin directory, and it does not repair them.",
+        "",
+        "Design does not record standalone hook consent. `impeccable context` does not write or repair host manifests, even when a previous install left `hook.consent` set to `accepted`. A missing Design adapter still produces `MANUAL_DETECTOR_REQUIRED`. Explicitly disabled hooks stay disabled.",
+        "",
+        "",
+      ].join("\n"), "supported harness manifests");
     }
     text = text.replaceAll("npx impeccable detect", ".cursor/skills/impeccable/scripts/impeccable detect").replaceAll("npx impeccable ignores", ".cursor/skills/impeccable/scripts/impeccable ignores");
     operations.push("plugin-project-maintenance");
   }
   if (relativePath === "reference/init.md") {
-    text = mustReplace(
-      text,
-      "**Your first message opens with the sign-in when it's missing.** If `impeccable context` printed `ACCOUNT: not signed in`, the first line of your first message to the person, before any question, structured or plain-chat, is: \"Run `npx impeccable login` to keep your critiques and audits in your Impeccable account. It's free, and creates the account if you're new.\" Say it once per init. Signed in, say nothing about it.\n\n",
-      "",
-      "init stays quiet about signing in",
-    );
+    if (/npx impeccable login|sign-in when it's missing|ACCOUNT: not signed in/.test(text)) {
+      throw new Error("Upstream structure drift: init sign-in nudge returned");
+    }
     operations.push("local-report-without-sign-in");
   }
   if (relativePath === "reference/generate.md") {
     text = mustReplace(text,
-      "**Cursor** (`browser_navigate`) and **Claude Code** (`navigate`, which opens the Browser pane when it is closed and takes the `tabId` from `tabs_context` when a tab is already on that origin): open the URL, then run the start command with `--dev-url <url> --wait-for-browser 60000`. The boot injects the overlay and the page reloads into it while the command waits. Your browser tool is the only opener on these harnesses; the engine ignores `--open` there.",
-      "**Browser tools available in this session**, including Cursor or Codex when provided: use the active host's available browser tool to reuse the existing tab or open the URL, then run the start command with `--dev-url <url> --wait-for-browser 60000`. The boot injects the overlay and the page reloads into it while the command waits. Use that browser tool to open the page; do not also request `--open`.",
+      "**Grok Build** (`browser_navigate`) and **Claude Code** (`navigate`, reusing any matching `tabId` from `tabs_context`): open the URL, then run `live-generate` with `--dev-url <url> --wait-for-browser 60000` (these harnesses ignore `--open`).",
+      "**Browser tools available in this session**, including Grok Build (formerly Cursor) or Codex when provided: use the active host's available browser tool to reuse the existing tab or open the URL, then run the start command with `--dev-url <url> --wait-for-browser 60000`. The boot injects the overlay and the page reloads into it while the command waits. Use that browser tool to open the page; do not also request `--open`.",
       "generate browser tools");
     text = mustReplace(text, "**No browser tool** (Codex, others):", "**No browser tool available in this session**:", "generate system browser fallback");
     operations.push("dual-host-provider-routing");
+  }
+  if (relativePath === "scripts/command-metadata.json") {
+    text = mustReplace(
+      text,
+      "Follows the Google Stitch DESIGN.md format so the file is tool-compatible.",
+      "Follows the DESIGN.md format defined in the document playbook.",
+      "document metadata drops Stitch",
+    );
+    operations.push("inline-design-document-format");
   }
   if (relativePath.endsWith(".md")) {
     if (relativePath === "SKILL.md") {
@@ -321,8 +324,8 @@ export function transformSkillFile(relativePath, original, version) {
       text = mustReplace(text, "description: \"Use when the user wants to design, redesign, shape, critique, audit, polish, simplify, harden, animate, or otherwise improve a frontend interface: websites, landing pages, dashboards, product UI, components, forms, settings, onboarding, empty states, and native iOS or Android screens. Handles UX review, hierarchy, layout, typography, color, motion, UX copy, accessibility, responsive behavior, edge cases, and capturing or documenting design systems (DESIGN.md, tokens). Also for making bland UI bolder, loud UI quieter, or ambitious visual effects. Not for backend-only or non-UI tasks.\"", "description: Execute the bundled web-interface design workflow when Design routes a task here or the user explicitly requests Impeccable. Supports new interfaces, redesigns, UX critiques, and focused refinements.", "scoped Impeccable discovery");
       operations.push("scoped-skill-discovery");
       text = mustReplace(text,
-        "The launcher runs a self-contained binary that ships next to it or is downloaded once on first run; no Node or other runtime is required.",
-        "The plugin launcher requires Node.js 22 or newer and runs only the verified platform engine bundled in this plugin. Missing binaries are diagnosed; runtime downloads and external binary overrides are disabled.",
+        "That base directory resolves every `.cursor/skills/impeccable/scripts/impeccable <verb>` command in this skill and its references, and `.cursor/skills/impeccable/scripts` is the fallback only when the runtime reports no base directory.",
+        "That base directory resolves every `.cursor/skills/impeccable/scripts/impeccable <verb>` command in this skill and its references, and `.cursor/skills/impeccable/scripts` is the fallback only when the runtime reports no base directory. The plugin launcher requires Node.js 22 or newer and runs only the verified platform engine bundled in this plugin. Missing binaries are diagnosed; runtime downloads and external binary overrides are disabled.",
         "native engine launcher contract");
       text = mustReplace(
         text,
@@ -330,20 +333,19 @@ export function transformSkillFile(relativePath, original, version) {
         [
           "## Geldmacher Design host contract",
           "",
-          "This bundled skill targets Cursor, Codex, and Agent Plugins v1 clients. Cursor invokes it as `/impeccable`; Codex invokes it as `$impeccable`; a generic standard client loads the bare `impeccable` skill name. Before running any command, replace `<IMPECCABLE_SKILL_ROOT>` with the absolute directory containing this `SKILL.md`; never execute an unresolved placeholder. Runtime scripts derive the host from `IMPECCABLE_HOST`, then the native plugin-root variables, or the canonical Agent Plugins root manifest.",
+          "This bundled skill targets Grok Build (formerly Cursor), Codex, and Agent Plugins v1 clients. Grok Build invokes it as `/impeccable`; Codex invokes it as `$impeccable`; a generic standard client loads the bare `impeccable` skill name. The host key remains `cursor`. Before running any command, replace `<IMPECCABLE_SKILL_ROOT>` with the absolute directory containing this `SKILL.md`; never execute an unresolved placeholder. Runtime scripts derive the host from `IMPECCABLE_HOST`, then the native plugin-root variables, or the canonical Agent Plugins root manifest.",
           "",
-          "Cursor resolves the five bundled files under `../../agents/` as native agents. On Codex, read the matching canonical role prompt and spawn a fresh generic subagent with no forked conversation history and no model override: [asset producer](../../agents/impeccable-asset-producer.md), [documenter](../../agents/impeccable-documenter.md), [finish reviewer](../../agents/impeccable-finish-reviewer.md), [manual edit applier](../../agents/impeccable-manual-edit-applier.md), or [motion reviewer](../../agents/impeccable-motion-reviewer.md). Pass only the role input contract and task evidence. Agent Plugins v1 does not standardize native agents; use the corresponding `reference/degraded/` fallback there. If any other host exposes no subagent capability, use the same fallback and disclose the degradation.",
+          "Grok Build resolves the five bundled files under `../../agents/` as native agents. On Codex, read the matching canonical role prompt and spawn a fresh generic subagent with no forked conversation history and no model override: [asset producer](../../agents/impeccable-asset-producer.md), [documenter](../../agents/impeccable-documenter.md), [finish reviewer](../../agents/impeccable-finish-reviewer.md), [manual edit applier](../../agents/impeccable-manual-edit-applier.md), or [motion reviewer](../../agents/impeccable-motion-reviewer.md). Pass only the role input contract and task evidence. Agent Plugins v1 does not standardize native agents; use the corresponding `reference/degraded/` fallback there. If any other host exposes no subagent capability, use the same fallback and disclose the degradation.",
           "",
           "This skill gives you the tools and permission to make design",
         ].join("\n"),
         "SKILL dual-host contract",
       );
       operations.push("dual-host-provider-routing", "codex-generic-subagent-contract", "agent-plugin-provider-routing");
-      text = replaceSection(
+      text = mustReplace(
         text,
-        "**Pin / Unpin:**",
-        "**Hooks:**",
-        "**Pin / Unpin:** Standalone shortcut installation is disabled in Geldmacher Design. Use the host-native Design or Impeccable skill invocation; update the vendored skill only through the plugin maintainer sync.\n\n",
+        "Utilities: `.cursor/skills/impeccable/scripts/impeccable pin <pin|unpin> <command>` creates or removes a standalone shortcut (relay stderr on error). For `hooks` or `doctor` (including questions about stale artifacts), load `reference/<name>.md`. Never repair `CONTEXT_STALE` drift as a side effect of design work (items marked `auto` fix on write).",
+        "Utilities: Standalone shortcut installation is disabled in Geldmacher Design. Use the host-native Design or Impeccable skill invocation; update the vendored skill only through the plugin maintainer sync. For `hooks` or `doctor` (including questions about stale artifacts), load `reference/<name>.md`. Never repair `CONTEXT_STALE` drift as a side effect of design work. Auto-labeled migrations are proposals only and require explicit user authorization before editing.\n\n**Hooks:** `/impeccable hooks <on|off|status|ignore-rule|ignore-file|ignore-value|reset>` manages the design detector hook for this project. Load reference/hooks.md when the user invokes it. The registered Grok Build and Codex adapters own enforcement; this command changes only `.impeccable/` config.",
         "SKILL Pin / Unpin",
       );
       operations.push("redirect-standalone-installer");
@@ -352,72 +354,8 @@ export function transformSkillFile(relativePath, original, version) {
       text = mustReplace(
         text,
         "# /impeccable hooks\n",
-        "# /impeccable hooks\n\n> Geldmacher Design integration: Cursor and Codex use plugin-registered host adapters. This command changes only `.impeccable/` config and never installs or edits a project-local hook manifest.\n",
+        "# /impeccable hooks\n\n> Geldmacher Design integration: Grok Build (host key `cursor`) and Codex use plugin-registered host adapters. This command changes only `.impeccable/` config and never installs or edits a project-local hook manifest.\n",
         "hooks integration banner",
-      );
-      text = text.replace(
-        "record local hook consent as accepted, and install/repair provider hook manifests when the skill is installed.",
-        "record local hook consent as accepted, and use the already registered Geldmacher Design host adapter without writing provider hook manifests.",
-      );
-      text = mustReplace(
-        text,
-        "- The hook is bundled with the Impeccable skill. Project installs use `.claude/settings.local.json`, `.codex/hooks.json`, `.cursor/hooks.json`, `.github/hooks/impeccable.json`, and `.gemini/settings.json`; a user-scope Claude install uses the active account's `$CLAUDE_CONFIG_DIR/settings.json` (default `~/.claude/settings.json`), and a user-scope Codex, Cursor or Grok install uses `~/.codex/hooks.json`, `~/.cursor/hooks.json` or `~/.grok/hooks/impeccable.json`. On Codex, the user must approve the hook via `/hooks` the first time. On Cursor, confirm hooks are enabled under Settings -> Hooks. On GitHub Copilot, the CLI loads `.github/hooks/impeccable.json` once it is committed to the repository's default branch, and the cloud agent reads it from the repo directly.\n",
-        "- In Geldmacher Design, the detector is bundled with the Impeccable skill and invoked through the active host adapter. Project-local hook manifests are diagnostics-only conflicts and are never installed, repaired, or removed.\n",
-        "standalone hook install paths",
-      );
-      text = mustReplace(
-        text,
-        "Claude Code, Codex, Cursor, and GitHub Copilot use a post-tool-use hook",
-        "Claude Code, Codex, and GitHub Copilot use a post-tool-use hook",
-        "cursor pre-write grouping",
-      );
-      text = mustReplace(
-        text,
-        "unless the detector finds something. Grok Build fires the same PostToolUse scan",
-        "unless the detector finds something. Cursor uses `preToolUse` to block bad proposed writes before they land and stays silent when it allows a clean write. Grok Build fires the same PostToolUse scan",
-        "cursor pre-write insertion",
-      );
-      text = mustReplace(
-        text,
-        "Cursor does not get one (its `stop` hook can only answer with a follow-up user message)",
-        "Cursor does not get one (its stop hook is not consistently dispatched; the pre-write gate covers it)",
-        "cursor stop deep pass",
-      );
-      text = mustReplace(
-        text,
-        "On **Cursor**, the hook runs on `postToolUse` for the `Write` tool (every agent file edit) and returns its reminder as `additional_context`, which Cursor adds after the tool result. Projects set up before this ran a `preToolUse` gate (`hook-before-edit`) that blocked bad writes before they landed; that gate still works until `hooks on`, `impeccable update`, or `impeccable doctor --fix` moves the entry to `postToolUse`.",
-        "On **Cursor**, `preToolUse` checks proposed Write/Edit/Shell write content and denies only when the real detector finds an issue. The denial message is visible to the agent as the tool error, so the agent can reconsider before the bad write lands.",
-        "cursor pre-write denial",
-      );
-      text = mustReplace(
-        text,
-        "- When a user asks how far to trust the hook, say it runs the engine unsandboxed with the agent's environment and network access (in the Copilot cloud agent too, once `.github/hooks/impeccable.json` is committed), and that the launcher checks a downloaded engine against `.cursor/skills/impeccable/scripts/engine-checksums.txt` before its first run; **never** call it sandboxed.",
-        "- When a user asks how far to trust the hook, say it runs the verified in-package engine with the agent's environment. It does not download a binary. Do not call it sandboxed.",
-        "bundled engine trust",
-      );
-      text = mustReplace(
-        text,
-        "- The hook never blocks an edit; it emits a post-edit reminder. (A Cursor project still on the old `preToolUse` gate can block a write until its manifest is migrated.) Disabling stops the reminders.",
-        "- Cursor can block a proposed write when the detector finds a real issue. Claude Code, Codex, and GitHub Copilot do not block the edit; they emit a post-edit reminder instead. Disabling stops both blocking and reminders.",
-        "cursor write denial",
-      );
-      text = mustReplace(
-        text,
-        " Do not expect a Grok per-edit reminder: Grok discards that stdout. On Hermes Agent the per-edit findings arrive inside the `write_file` or `patch` tool result itself, as its `impeccable` field.",
-        " Do not expect a Grok per-edit reminder: Grok discards that stdout.",
-        "hermes per-edit hook",
-      );
-      text = mustReplace(
-        text,
-        ", and for Hermes Agent, whose plugin sends it from `pre_verify`",
-        "",
-        "hermes stop hook",
-      );
-      text = mustReplace(
-        text,
-        "4. If `<action>` is `on`, report what the command installed or repaired. If no installed skill folders were found or settings were skipped, surface that result and do not claim the hook will run. Otherwise note that the harness must load the updated settings (and satisfy any trust requirements) before it runs. On Hermes Agent, `on` cannot install or enable the plugin: if `impeccable context` reported `MANUAL_DETECTOR_REQUIRED`, tell the user to run `npx impeccable install` and then `hermes plugins enable impeccable-design-hook` instead.",
-        "4. If `<action>` is `on`, report that only `.impeccable/` changed and the registered Cursor or Codex adapter is enabled. Do not claim a host manifest was installed, and do not send the user to a standalone installer or another agent host.",
-        "hooks on follow-up",
       );
       operations.push("replace-project-hook-installation-with-plugin-hook");
     }

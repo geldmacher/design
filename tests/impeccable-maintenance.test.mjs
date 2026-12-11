@@ -4,6 +4,7 @@ import addFormats from "ajv-formats";
 import { execFileSync } from "node:child_process";
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -60,6 +61,9 @@ test("vendored init and critique stay quiet about signing in", () => {
     assert.match(report, /--meta <meta-file>/);
     assert.doesNotMatch(report, /IMPECCABLE_(?:CRITIQUE|REPORT)_META=/);
   }
+  const skill = readFileSync(new URL("../skills/impeccable/SKILL.md", import.meta.url), "utf8");
+  assert.doesNotMatch(skill, /items marked `auto` fix on write/);
+  assert.match(skill, /Auto-labeled migrations are proposals only and require explicit user authorization before editing/);
   assert.match(critique, /\*\*Usability criteria\*\*/);
   assert.doesNotMatch(critique, /\*\*Nielsen heuristics\*\*/);
   const names = {
@@ -101,20 +105,21 @@ test("guidance transformations reproduce locked files and reject upstream anchor
       assert.equal(first.text, readFileSync(new URL(`../skills/impeccable/${path}`, import.meta.url), "utf8"));
       assert.deepEqual(first.operations, entry.transformations);
       assert.deepEqual(transformSkillFile(path, original, version), first);
-      const anchor = { "reference/document.md": "Rules that matter:", "reference/critique.md": "**Nielsen heuristics**", "reference/critique-rubric.md": "#### The Working Memory Rule", "reference/hooks.md": "Supported harnesses:", "reference/doctor.md": "- **`auto`**", "reference/generate.md": "**No browser tool** (Codex, others):" }[path];
+      const anchor = { "reference/document.md": "official DESIGN.md format spec", "reference/critique.md": "**Nielsen heuristics:**", "reference/critique-rubric.md": "#### The Working Memory Rule", "reference/hooks.md": "Supported harnesses and manifests:", "reference/doctor.md": "- **`auto`**", "reference/generate.md": "**No browser tool** (Codex, others):" }[path];
       assert.ok(original.includes(anchor));
       assert.throws(() => transformSkillFile(path, original.replace(anchor, "Changed upstream section"), version), /Upstream structure drift/);
       if (path === "reference/doctor.md") {
-        assert.match(original, /harness's plugin manager for a plugin install/);
-        assert.match(first.text, /Runtime update checks and self-update are disabled/);
+        assert.match(original, /or the plugin manager/);
+        assert.match(first.text, /runtime update checks and self-update are disabled/);
         assert.doesNotMatch(first.text, /npx impeccable update/);
         assert.throws(
-          () => transformSkillFile(path, original.replace(", or the harness's plugin manager for a plugin install", ""), version),
-          /Tool version/,
+          () => transformSkillFile(path, original.replace(" or the plugin manager", ""), version),
+          /tool version/,
         );
       }
       if (path === "reference/hooks.md") {
-        assert.match(first.text, /Cursor pre-write/);
+        assert.match(first.text, /Grok Build \(formerly Cursor\) pre-write/);
+        assert.equal(first.text.split("Geldmacher Design provides").length - 1, 1);
         assert.match(first.text, /`preToolUse` checks proposed Write\/Edit\/Shell write content and denies/);
         assert.match(first.text, /verified in-package engine/);
         assert.match(first.text, /Ask the user only when you genuinely cannot decide/);
@@ -291,9 +296,11 @@ function writeArchive(path, files, extra = []) {
 function createRepositoryFixture(base) {
   const root = join(base, "repository");
   for (const name of repositoryFiles) {
+    const source = join(repositoryRoot, name);
+    if (!existsSync(source)) continue;
     const target = join(root, name);
     mkdirSync(dirname(target), { recursive: true });
-    cpSync(join(repositoryRoot, name), target);
+    cpSync(source, target);
   }
   const approved = pin();
   write(join(root, "upstream", "impeccable.pin.json"), `${JSON.stringify(approved, null, 2)}\n`);
@@ -357,8 +364,8 @@ test("offline sync rejects invalid command data before preview or apply can chan
   write(join(f.repository, "upstream/impeccable.pin.json"), JSON.stringify(f.candidatePin));
   const skill = transformSkillFile("SKILL.md", f.files.get(".cursor/skills/impeccable/SKILL.md"), f.candidatePin.version).text;
   for (const [invalid, error] of [
-    [skill.replace("| Category |", "| Kind |"), /unknown Commands table format/],
-    [skill.replace("`polish [target]`", "`unknown [target]`"), /missing or invalid metadata/],
+    [skill.replace("| Playbook (on `ios`, `android`, or `adaptive`, use the native link) |", "| Kind |"), /unknown Commands table format/],
+    [skill.replace("`polish`", "`unknown`"), /missing or invalid metadata/],
     [skill.replace("(reference/polish.md)", "(reference/missing.md)"), /missing or unsupported reference/],
   ]) {
     write(join(f.repository, "overlays/skills/impeccable/SKILL.md"), invalid);
@@ -377,10 +384,10 @@ test("both update paths expose added, renamed, removed and redefined operations 
     const skill = transformSkillFile('SKILL.md', f.files.get('.cursor/skills/impeccable/SKILL.md'), f.candidatePin.version).text;
     const metadata = JSON.parse(f.files.get('.cursor/skills/impeccable/scripts/command-metadata.json').toString('utf8'));
     const changed = skill
-      .replace('`bolder [target]`', '`reframe [target]`')
+      .replace('`bolder`', '`reframe`')
       .replace('Amplify safe or bland designs', 'Reconsider visual emphasis')
       .replace(/^\| `overdrive[^\n]*\n/m, '')
-      .replace('\nRouting:', '| `focus [target]` | Refine | Reduce competing emphasis | [reference/bolder.md](reference/bolder.md) |\n\nRouting:');
+      .replace('\nRouting:', '| `focus` | [Reduce competing emphasis](reference/bolder.md) |\n\nRouting:');
     metadata.reframe = { ...metadata.bolder, description: 'Reconsider visual emphasis' };
     metadata.focus = { ...metadata.bolder, description: 'Reduce competing emphasis' };
     delete metadata.bolder;
@@ -404,8 +411,8 @@ test("both update paths expose added, renamed, removed and redefined operations 
     assert.ok(link, `${mode} lost the bundled selection source`);
     const selectedSource = readFileSync(join(routerRoot, link), 'utf8');
     const table = selectedSource.match(/^## Commands\n([\s\S]*?)\nRouting:/m)[1];
-    assert.match(table, /`reframe \[target\]` \| Refine \| Reconsider visual emphasis/);
-    assert.match(table, /`focus \[target\]` \| Refine \| Reduce competing emphasis/);
+    assert.match(table, /`reframe` \| \[Reconsider visual emphasis\]/);
+    assert.match(table, /`focus` \| \[Reduce competing emphasis\]/);
     assert.doesNotMatch(table, /`(?:bolder|overdrive)\b/);
     assert.equal(selectedSource, changed, `${mode} did not preserve current selection instructions`);
     const documented = buildCommandReference({ root: f.repository, check: true });

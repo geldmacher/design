@@ -254,8 +254,8 @@ function replaceRequired(source, search, replacement, label) {
   return normalized.replace(search, replacement);
 }
 
-const portableImpeccableTransforms = [
-  { path: "reference/new-work-comp.md", label: "native engine plate production", search: "With parallel subagents, spawn the shipped asset producer (`impeccable-asset-producer`; `impeccable_asset_producer` in codex; `/impeccable-asset-producer` in Cursor; on GitHub Copilot say \"Use the impeccable-asset-producer agent\") with the spec path and let it produce them all; without subagents, produce them here.", replacement: "Load [degraded/asset-producer.md](degraded/asset-producer.md) and produce the plates inline using the spec path." },
+export const portableImpeccableTransforms = [
+  { path: "reference/new-work-comp.md", label: "native engine plate production", search: "With parallel subagents, spawn the shipped asset producer (`impeccable-asset-producer`; `impeccable_asset_producer` in codex; `/impeccable-asset-producer` in Grok Build; on GitHub Copilot say \"Use the impeccable-asset-producer agent\") with the spec path and let it produce them all; without subagents, produce them here.", replacement: "Load [degraded/asset-producer.md](degraded/asset-producer.md) and produce the plates inline using the spec path." },
   {
     path: "reference/new-work-world.md",
     label: "new-work asset producer",
@@ -265,26 +265,26 @@ const portableImpeccableTransforms = [
   {
     path: "reference/new-work.md",
     label: "new-work documenter declaration",
-    search: "On a new or replacement world, DESIGN.md is written at finish, from the built world, by the shipped documenter (section 7);",
+    search: "On a new or replacement world, the shipped documenter writes DESIGN.md from the built world at finish (section 7);",
     replacement: "On a new or replacement world, DESIGN.md is written at finish, from the built world, by following the bundled [degraded/documenter.md](degraded/documenter.md) role contract inline (section 7);",
   },
   {
     path: "reference/new-work.md",
     label: "new-work finish reviewer",
-    search: "Then spawn the shipped finish reviewer, `impeccable-finish-reviewer` (`impeccable_finish_reviewer` in codex; `/impeccable-finish-reviewer` in Cursor; on GitHub Copilot say \"Use the impeccable-finish-reviewer agent\"), with the original request, confirmed answers, the artifact path, the screenshot paths, the direction contract, existing hook findings, the QUALITY BAR card and approved comp paths (a code-led build has no approved comp; the chosen decision comp rides in that slot as the critique reference, named as such), on a comp-led build the build state (`.impeccable/build/state.json`), the spec, and the diff directories (`.impeccable/review/diff/hero/` and `.impeccable/review/diff/final/`, whose side-by-side, heatmap, region pairs, and `report.json` are the fidelity evidence), the craft-floor reference path, one line saying whether the build was code-led and whether image generation existed, and on a native platform the platform reference path(s), [ios.md](ios.md) / [android.md](android.md), both on adaptive, plus one line saying no detector ran, so the reviewer judges in the platform's conventions rather than the web's. The reviewer has no browser; screenshots you fail to pass are checks it cannot run. Never read the shipped agents' definition files before spawning; the harness loads them at spawn, and you owe only the input packet. Wait on any agent with one long timeout rather than a loop of short polls, and spend the wait on the next independent step. Verify the return carries the five contract sections (a recapture return carries one, its recapture list); on an empty or thrashed return, respawn once with the same inputs. This review never runs inside the build thread and never inherits it: spawn the reviewer fresh, with no forked conversation history (`fork_turns: 0` in codex); a reviewer that inherits your transcript inherits your framing, your optimism, and your abstractions, and everything it needs travels in the inputs above. Only a harness with no subagent capability at all substitutes a fresh in-thread pass after stepping fully out of the build context, run from [degraded/finish-reviewer.md](degraded/finish-reviewer.md), and a substituted or failed-and-replaced review is disclosed in one line at finish, never silently.",
+    search: "Spawn `impeccable-finish-reviewer` (`impeccable_finish_reviewer` in Codex; `/impeccable-finish-reviewer` in Grok Build; Copilot: \"Use the impeccable-finish-reviewer agent\") fresh with no forked history (`fork_turns: 0` in Codex). Never read agent definitions first; wait with one long timeout and respawn once on empty or thrashed returns. Pass request, confirmed answers, artifact path, `.impeccable/review/` screenshots, direction contract, hook/detector findings, QUALITY BAR and approved comp paths (or chosen decision comp on code-led builds), comp-led `.impeccable/build/state.json`, spec, `.impeccable/review/diff/hero/` and `final/`, `craft-floor.md`, build path and image-gen status, and on native `[ios.md](ios.md)`, `[android.md](android.md)`, or both on adaptive plus \"no detector ran\". Only harnesses without subagents run [degraded/finish-reviewer.md](degraded/finish-reviewer.md) inline after leaving build context, disclosed in one line.",
     replacement: "Load [degraded/finish-reviewer.md](degraded/finish-reviewer.md) and run its full review inline in a fresh role context. Supply the original request, confirmed answers, artifact and screenshot paths, direction contract, detector findings, QUALITY BAR and approved comp paths (the decision comp is the critique reference for code-led work). For comp-led work also supply `.impeccable/build/state.json`, the spec, and `.impeccable/review/diff/hero/` and `.impeccable/review/diff/final/`, including side-by-side images, heatmaps, region pairs and report.json. Supply the craft-floor and applicable [ios.md](ios.md) / [android.md](android.md) references, both on adaptive, one line saying whether the build was code-led and whether image generation existed, and state when no detector ran. Inspect every screenshot. Verify five contract sections, or the recapture list when evidence is invalid. Retry an empty result once and disclose the inline substitution.",
   },
   {
     path: "reference/new-work.md",
     label: "new-work documenter execution",
-    search: "After the last correction, on a new or replacement world or an approved system change where a DESIGN.md already exists at the write boundary, collect the choice [document.md](document.md) requires: show the user the existing file. Ask the user directly to clarify what you cannot infer. Offer refresh, overwrite, or merge. A seeded world's first build asks nothing: a seed exists to be replaced by the system the build resolved, so the choice is refresh, keeping the frontmatter's `world:` line and the `seededFrom` key in the sidecar. Then spawn the shipped documenter, `impeccable-documenter` (`impeccable_documenter` in codex); spawn it in the same message as the verdict or full-review request that follows the correction round rather than waiting for that return (if the request already went out alone, spawn it at once), and spawn it again after any later correction batch, once the earlier documenter has returned so its write never lands last, with the project root, artifact path, direction contract, PRODUCT.md, [document.md](document.md), write boundary, and that choice; the documenter cannot ask and writes nothing over an existing DESIGN.md without it. Without subagents, load [degraded/documenter.md](degraded/documenter.md) and [document.md](document.md) before writing.",
-    replacement: "After the last correction, on a new or replacement world or an approved system change where a DESIGN.md already exists at the write boundary, collect the choice [document.md](document.md) requires: show the user the existing file. Ask the user directly to clarify what you cannot infer. Offer refresh, overwrite, or merge. A seeded world's first build asks nothing: a seed exists to be replaced by the system the build resolved, so the choice is refresh, keeping the frontmatter's `world:` line and the `seededFrom` key in the sidecar. Then load [degraded/documenter.md](degraded/documenter.md) and [document.md](document.md), and follow the bundled role contract inline with the project root, artifact path, direction contract, PRODUCT.md, write boundary, and that choice. The inline role cannot ask and writes nothing over an existing DESIGN.md without that choice.",
+    search: "Then spawn the shipped documenter, `impeccable-documenter` (`impeccable_documenter` in Codex), in parallel with the post-correction verdict or review (respawning after any later batch once the prior run returns), passing project root, artifact path, direction contract, PRODUCT.md, [document.md](document.md), write boundary, and that choice. Without subagents, load [degraded/documenter.md](degraded/documenter.md) and [document.md](document.md).",
+    replacement: "Then load [degraded/documenter.md](degraded/documenter.md) and [document.md](document.md), and follow the bundled role contract inline with the project root, artifact path, direction contract, PRODUCT.md, write boundary, and that choice. The inline role cannot ask and writes nothing over an existing DESIGN.md without that choice.",
   },
   {
     path: "reference/new-work.md",
     label: "new-work degraded verdict pass",
-    search: "A recapture measures positions, loading, and overflow; it cannot measure whether a fix reached the quality the finding named, so send the recaptured screenshots back to the same reviewer for a verdict scoring every material fix resolved, partial, or unresolved (through the harness's agent continuation; without one, run the scoring fresh from [degraded/finish-reviewer.md](degraded/finish-reviewer.md)'s Verdict Pass).",
-    replacement: "A recapture measures positions, loading, and overflow; it cannot measure whether a fix reached the quality the finding named, so load [degraded/finish-reviewer.md](degraded/finish-reviewer.md) again and run its Verdict Pass inline against the recaptured screenshots, scoring every material fix resolved, partial, or unresolved.",
+    search: "Send recaptures to the same reviewer for a Verdict Pass (or [degraded/finish-reviewer.md](degraded/finish-reviewer.md)).",
+    replacement: "Load [degraded/finish-reviewer.md](degraded/finish-reviewer.md) again and run its Verdict Pass inline against the recaptured screenshots, scoring every material fix resolved, partial, or unresolved.",
   },
   {
     path: "reference/component-review.md",
@@ -301,13 +301,13 @@ const portableImpeccableTransforms = [
   {
     path: "reference/live.md",
     label: "live manual edit applier",
-    search: "When native subagents are available, delegate source edits to `impeccable_manual_edit_applier` / `impeccable-manual-edit-applier`. Pass cwd, scripts path, event id, page URL, chunk/deadline, `batch`, `evidencePath`, and the canonical JSON result schema. The subagent must not poll or reply. If unavailable, apply inline with the same contract.",
-    replacement: "Load [degraded/manual-edit-applier.md](degraded/manual-edit-applier.md) and follow that bundled role contract inline. Supply cwd, scripts path, event id, page URL, chunk/deadline, `batch`, `evidencePath`, and the canonical JSON result schema. The inline role must not poll or reply.",
+    search: "When native subagents are available, delegate source edits to `impeccable_manual_edit_applier` / `impeccable-manual-edit-applier` with cwd, scripts path, event id, page URL, chunk/deadline, `batch`, `evidencePath`, and the JSON schema. The subagent must not poll or reply. Else apply inline (`deleted: true` + `removeElement: true` deletes the whole element, children included).",
+    replacement: "Load [degraded/manual-edit-applier.md](degraded/manual-edit-applier.md) and follow that bundled role contract inline. Supply cwd, scripts path, event id, page URL, chunk/deadline, `batch`, `evidencePath`, and the JSON schema. The inline role must not poll or reply. `deleted: true` with `removeElement: true` deletes the whole element, children included.",
   },
   {
     path: "reference/animate.md",
     label: "animate motion reviewer",
-    search: "Spawn the shipped `impeccable-motion-reviewer` fresh (`impeccable_motion_reviewer` in Codex; `/impeccable-motion-reviewer` in Cursor; on GitHub Copilot say \"Use the impeccable-motion-reviewer agent\"), with no forked conversation history. Pass the original request, the motion thesis above, both capture directories (plus entrance and exit captures where applicable), DESIGN.md's motion rules if any, and the craft-floor reference path. The reviewer has no browser and reviews only the provided evidence. Never read its agent definition before spawning; the harness loads it. Wait with one long timeout; verify a disposition-first return with `continuity`, `craft`, `reduced_motion`, `material_fixes`, and `keep`. Respawn an empty or incomplete return once with the same packet. Only when the harness has no subagent capability, run a separate fresh pass from [degraded/motion-reviewer.md](degraded/motion-reviewer.md), and disclose the substitution at finish.",
+    search: "Spawn the shipped `impeccable-motion-reviewer` fresh (`impeccable_motion_reviewer` in Codex; `/impeccable-motion-reviewer` in Grok Build; on GitHub Copilot say \"Use the impeccable-motion-reviewer agent\"), with no forked conversation history. Pass the original request, the motion thesis above, both capture directories (plus entrance and exit captures where applicable), DESIGN.md's motion rules if any, and the craft-floor reference path. The reviewer has no browser and reviews only the provided evidence. Never read its agent definition before spawning; the harness loads it. Wait with one long timeout; verify a disposition-first return with `continuity`, `craft`, `reduced_motion`, `material_fixes`, and `keep`. Respawn an empty or incomplete return once with the same packet. Only when the harness has no subagent capability, run a separate fresh pass from [degraded/motion-reviewer.md](degraded/motion-reviewer.md), and disclose the substitution at finish.",
     replacement: "Load [degraded/motion-reviewer.md](degraded/motion-reviewer.md) and run its full review inline in a fresh role context. Supply the original request, the motion thesis, both capture directories (plus entrance and exit captures where applicable), DESIGN.md's motion rules if any, and the craft-floor reference path. The inline role has no browser and reviews only the provided evidence. Verify a disposition-first return with continuity, craft, reduced_motion, material_fixes, and keep. Retry an empty or incomplete return once and disclose the inline substitution.",
   },
 
@@ -327,7 +327,6 @@ const portableOperationNames = [
   "doctor",
   "document",
   "extract",
-  "foundations",
   "generate",
   "harden",
   "hooks",
@@ -357,8 +356,8 @@ const portableInvocationProjectionPaths = new Set([
   "reference/critique.md",
   "reference/delight.md",
   "reference/distill.md",
+  "reference/doctor.md",
   "reference/document.md",
-  "reference/foundations.md",
   "reference/harden.md",
   "reference/hooks.md",
   "reference/init.md",
@@ -520,7 +519,7 @@ function adaptAgentPluginSkills(destination) {
   );
   impeccable = impeccable
     .replace("## Commands", "## Operations")
-    .replace("| Command | Category | Description | Reference |", "| Operation | Category | Description | Reference |")
+    .replace("| Command | Playbook (on `ios`, `android`, or `adaptive`, use the native link) |", "| Operation | Playbook (on `ios`, `android`, or `adaptive`, use the native link) |")
     .replace("**Explicit or clearly implied command:**", "**Explicit or clearly implied operation:**");
   writeFileSync(impeccablePath, impeccable);
 
@@ -534,7 +533,12 @@ function adaptAgentPluginSkills(destination) {
     if (!existsSync(path)) throw new Error(`portable invocation projection path is missing: ${relativePath}`);
     const source = readFileSync(path, "utf8");
     const projected = projectPortableInvocationSyntax(source);
-    if (projected === source) throw new Error(`portable invocation projection anchor is missing: ${relativePath}`);
+    if (projected === source) {
+      const stillHostSpecific = [quotedPortableInvocation, plainPortableInvocation, nativeImpeccableIdentity]
+        .some((pattern) => new RegExp(pattern.source).test(source));
+      if (stillHostSpecific) throw new Error(`portable invocation projection anchor is missing: ${relativePath}`);
+      continue;
+    }
     writeFileSync(path, projected);
   }
 
@@ -816,7 +820,12 @@ function projectSelfContainedReferences(destination) {
 ];
   for (const item of transformations) {
     const file = join(destination, 'skills/impeccable', item.path);
-    writeFileSync(file, replaceRequired(readProjectedText(file), item.search, item.replacement, `self-contained ${item.path}`));
+    const text = readProjectedText(file);
+    if (!text.includes(item.search)) {
+      if (/https:\/\/github\.com\/pbakaus\/impeccable/.test(text)) throw new Error(`self-contained reference anchor drifted: ${item.path}`);
+      continue;
+    }
+    writeFileSync(file, replaceRequired(text, item.search, item.replacement, `self-contained ${item.path}`));
   }
 }
 
