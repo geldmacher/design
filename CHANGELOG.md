@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.32.1
+
+- Document and test the release boundary between GitHub Release publication and automatic `geldmacher/marketplace` catalog synchronization via `.github/workflows/notify-marketplace.yml`, and verify that workflow's presence in plugin validation.
+
 ## 0.32.0
 
 - GitHub release ZIP installs on 0.31.2 or older cannot apply this update through their already installed `design-install-release` copy. Engine 0.1.42 makes the unpacked archive about 128.5 MiB, above the previous 128 MiB expanded-archive limit. This update raises that limit to 160 MiB for new installs. For this version jump, use the Geldmacher Marketplace, or install from a fresh checkout. Marketplace installs are unaffected.
