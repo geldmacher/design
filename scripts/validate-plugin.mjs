@@ -136,6 +136,7 @@ for (const releaseSurface of [
   '.agents/skills/release-plugin/SKILL.md',
   '.agents/skills/release-plugin/agents/openai.yaml',
   '.cursor/commands/release-plugin.md',
+  '.github/workflows/notify-marketplace.yml',
   'scripts/plugin-github-release.mjs',
   'docs/installation.md',
   'docs/release-validation.md',

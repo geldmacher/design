@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, sep } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import YAML from "yaml";
 import {
   assertGitHubReady,
   assertProvenanceShape,
@@ -260,6 +261,59 @@ test("release interfaces are explicit-only, no-argument, and source-only", () =>
   assert.match(skill, /do not bump twice/);
   assert.match(skill + commandText, /--clobber/);
   assert.match(skill + commandText, /force-push/);
+});
+
+test("marketplace notification workflow and release surfaces separate publication from catalog dispatch", () => {
+  const workflow = YAML.parse(readFileSync(join(repositoryRoot, ".github/workflows/notify-marketplace.yml"), "utf8"));
+  assert.deepEqual(workflow?.on?.release?.types, ["published"]);
+  assert.equal(Object.hasOwn(workflow?.on ?? {}, "workflow_dispatch"), false);
+  assert.deepEqual(workflow?.permissions, {});
+  assert.equal(
+    workflow?.jobs?.sync?.if,
+    "github.event.release.draft == false && github.event.release.prerelease == false",
+  );
+
+  const steps = workflow?.jobs?.sync?.steps ?? [];
+  const tokenStep = steps.find((step) => typeof step?.uses === "string" && step.uses.startsWith("actions/create-github-app-token@"));
+  assert.ok(tokenStep, "workflow must mint a GitHub App token with actions/create-github-app-token");
+  assert.equal(tokenStep.id, "marketplace-token");
+  assert.match(tokenStep.uses, /^actions\/create-github-app-token@[0-9a-f]{40}$/);
+  assert.equal(tokenStep.with?.["client-id"], "${{ vars.MARKETPLACE_APP_CLIENT_ID }}");
+  assert.equal(tokenStep.with?.["private-key"], "${{ secrets.MARKETPLACE_APP_PRIVATE_KEY }}");
+  assert.equal(tokenStep.with?.owner, "geldmacher");
+  assert.equal(tokenStep.with?.repositories, "marketplace");
+  assert.equal(tokenStep.with?.["permission-actions"], "write");
+  assert.equal(Object.hasOwn(tokenStep.with ?? {}, "permission-contents"), false);
+
+  const dispatchStep = steps.find((step) => typeof step?.run === "string" && step.run.includes("sync-marketplace.yml"));
+  assert.ok(dispatchStep, "workflow must dispatch sync-marketplace.yml");
+  assert.equal(dispatchStep.env?.GH_TOKEN, "${{ steps.marketplace-token.outputs.token }}");
+  assert.equal(dispatchStep.run.trim(), "gh workflow run sync-marketplace.yml --repo geldmacher/marketplace --ref main");
+
+  const skill = readFileSync(join(repositoryRoot, ".agents/skills/release-plugin/SKILL.md"), "utf8");
+  assert.match(skill, /\.github\/workflows\/notify-marketplace\.yml/);
+  assert.match(skill, /sync-marketplace\.yml/);
+  assert.match(skill, /MARKETPLACE_APP_CLIENT_ID/);
+  assert.match(skill, /MARKETPLACE_APP_PRIVATE_KEY/);
+  assert.match(skill, /permission-actions: write/);
+  assert.match(skill, /gh workflow run.*workflow_dispatch|workflow_dispatch.*gh workflow run/);
+  assert.match(skill, /edit `geldmacher\/marketplace` directly/i);
+  assert.match(skill, /poll.*cursor\[bot\]/i);
+  assert.match(skill, /without bumping the version or republishing/i);
+  assert.match(skill, /bump the plugin version to force a catalog sync/i);
+  assert.match(skill, /actions:write/);
+
+  const commandText = readFileSync(join(repositoryRoot, ".cursor/commands/release-plugin.md"), "utf8");
+  assert.match(commandText, /\.github\/workflows\/notify-marketplace\.yml/);
+  assert.match(commandText, /Never dispatch `geldmacher\/marketplace` workflows directly/i);
+  assert.match(commandText, /edit the marketplace catalog manually/i);
+  assert.match(commandText, /poll.*cursor\[bot\]/i);
+  assert.match(commandText, /bump the version for a catalog-sync failure/i);
+
+  const releaseScript = readFileSync(join(repositoryRoot, "scripts/plugin-github-release.mjs"), "utf8");
+  for (const forbidden of ["sync-marketplace.yml", "workflow run", "workflow_dispatch"]) {
+    assert.equal(releaseScript.includes(forbidden), false, `release script must not contain ${forbidden}`);
+  }
 });
 
 test("release readiness accepts a PAT or an App receive-pack and rejects missing write or auth", () => {

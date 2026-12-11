@@ -11,3 +11,11 @@ The Grok Build, Codex, and OpenCode archives are deterministic and contain one `
 The harness accepts only a lightweight tag that resolves to the release commit. It updates `main` and the tag through one atomic push, stops on mixed remote state, creates a GitHub Release without overwrite or `--clobber`, downloads every published asset, and verifies its metadata and bytes. Exact matching remote releases are `current`. Failures leave observable local or remote state intact for an explicit, state-bound retry; the harness never force-pushes, resets, deletes, or repairs ambiguous state.
 
 Fixture tests run entirely against temporary local Git repositories and local GitHub substitutes. They do not create a real repository commit, tag, push, or release.
+
+## Marketplace catalog synchronization
+
+GitHub Release publication and marketplace catalog synchronization are strictly separated. `npm run release:plugin` only prepares, publishes, and verifies the GitHub Release for `geldmacher/design`; it never calls `gh workflow run`, triggers `workflow_dispatch`, or edits `geldmacher/marketplace`.
+
+After a stable GitHub Release is published (`release` `published` with `draft == false` and `prerelease == false`), `.github/workflows/notify-marketplace.yml` runs in GitHub Actions, creates a scoped app token from `MARKETPLACE_APP_CLIENT_ID` and `MARKETPLACE_APP_PRIVATE_KEY` (`permission-actions: write` on `geldmacher/marketplace`, without `permission-contents`), and dispatches `sync-marketplace.yml` on `geldmacher/marketplace` `main`.
+
+`cursor[bot]` lacks `actions:write` on `geldmacher/marketplace` (HTTP 403), so the release skill never dispatches `sync-marketplace.yml`, never edits the catalog directly, and never polls Actions runs in a loop with `cursor[bot]`. A failed `notify-marketplace.yml` or `sync-marketplace.yml` run does not invalidate an already verified GitHub Release and never triggers a version bump or republish; report the run URL and conclusion as a catalog-sync blocker, fix the underlying issue, and have a human with `actions:write` run **Actions -> Synchronize Marketplace -> Run workflow** on `geldmacher/marketplace` `main`.
