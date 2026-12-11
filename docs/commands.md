@@ -80,7 +80,7 @@ The table below follows the bundled toolkit. The reference links open detailed i
 - A saved critique or audit names the page it viewed. The scores and page address go in a metadata file, not on the command line, and a saved address drops its query and fragment. The helper says whether that copy was uploaded and does not suggest signing in. Design keeps the copy in the project.
 - Standalone `pin`/`unpin` shortcut installation is disabled. Runtime code downloads and self-updates are disabled; upstream updates belong to the maintainer workflow.
 
-See the bundled [reference/doctor.md](../skills/impeccable/reference/doctor.md) and [reference/hooks.md](../skills/impeccable/reference/hooks.md) instructions for details.
+See the bundled [doctor](../skills/impeccable/reference/doctor.md) and [hooks](../skills/impeccable/reference/hooks.md) instructions for details.
 
 ### Live prerequisites and host boundaries
 

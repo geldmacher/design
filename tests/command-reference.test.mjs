@@ -34,7 +34,8 @@ test('reference generation is deterministic, includes invocation and helpers, an
   assert.match(expected, /Bundled Impeccable \*\*4\.3\.1\*\*/);
   assert.match(expected, /`polish \[target\]` \| Finish the interface \| \[reference\/polish\.md\]\(\.\.\/skills\/impeccable\/reference\/polish\.md\)/);
   assert.match(expected, /`audit` \| Check quality \| \[reference\/audit\.md\]\(\.\.\/skills\/impeccable\/reference\/audit\.md\) \(\[reference\/audit\.native\.md\]\(\.\.\/skills\/impeccable\/reference\/audit\.native\.md\)\)/);
-  assert.doesNotMatch(expected, /\[Finish the interface\]|\[Check quality\]|\[native\]/);
+  assert.match(expected, /See the bundled \[doctor\]\(\.\.\/skills\/impeccable\/reference\/doctor\.md\) and \[hooks\]\(\.\.\/skills\/impeccable\/reference\/hooks\.md\) instructions for details\./);
+  assert.doesNotMatch(expected, /\[Finish the interface\]|\[Check quality\]|\[native\]|\[reference\/doctor\.md\]|\[reference\/hooks\.md\]/);
   for (const text of ['/design doctor', '/impeccable doctor', 'plain HTML page', '`diagnose`', '`teach`', '`craft`', 'local checkout', '`foundations` is not a bundled command', 'Do not run it.']) assert.ok(expected.includes(text), text);
   assert.doesNotMatch(expected, /\/design foundations|does not sign in or upload/);
   assert.equal(f.render(), expected);

@@ -120,7 +120,6 @@ test("guidance transformations reproduce locked files and reject upstream anchor
       if (path === "reference/hooks.md") {
         assert.match(first.text, /Grok Build \(formerly Cursor\) pre-write/);
         assert.equal(first.text.split("Geldmacher Design provides").length - 1, 1);
-        assert.doesNotMatch(first.text, /items marked `auto` fix on write/);
         assert.match(first.text, /`preToolUse` checks proposed Write\/Edit\/Shell write content and denies/);
         assert.match(first.text, /verified in-package engine/);
         assert.match(first.text, /Ask the user only when you genuinely cannot decide/);

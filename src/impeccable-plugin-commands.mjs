@@ -117,7 +117,7 @@ const compactMigrationPolicy = 'By severity: `auto` describes a proposed mechani
 const hookConflictFix = 'Report the project-local hook manifest conflict. Preserve the manifest; review and explicitly authorize any separate repair. Plugin hook administration changes only .impeccable/ configuration.';
 const preEditGateFix = 'Design registers a pre-write adapter (host key cursor, event preToolUse). Do not move that entry to postToolUse, and do not run doctor --fix or update to migrate it.';
 
-function projectFindings(findings, host, { compact = false } = {}) {
+export function projectFindings(findings, host, { compact = false } = {}) {
   return findings.flatMap((finding) => {
     // The pinned engine reports every project without a host manifest. Design
     // registers its own adapters and does not install that manifest.

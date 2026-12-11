@@ -6,7 +6,7 @@ import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { enginePlatforms, resolveEngine, validateEngine } from '../src/impeccable-engine.mjs';
 import { runBundledImpeccable, impeccableRuntimeEnvironment } from '../src/impeccable-runtime.mjs';
-import { ACCOUNT_COMMAND_REFUSAL, LOCAL_ONLY_SAVE_NOTE, projectEngineOutput, suppressUploadEnablement } from '../src/impeccable-plugin-commands.mjs';
+import { ACCOUNT_COMMAND_REFUSAL, LOCAL_ONLY_SAVE_NOTE, projectEngineOutput, projectFindings, suppressUploadEnablement } from '../src/impeccable-plugin-commands.mjs';
 import { evaluatePluginHook } from '../hooks/impeccable-plugin-hook.mjs';
 import { evaluateCodexPluginHook } from '../hooks/impeccable-codex-hook.mjs';
 
@@ -572,9 +572,14 @@ test('doctor rejects incomplete findings and compact auto entries still fail clo
 test('portable doctor projection copies a finding instead of rewriting the submitted fix', (t) => {
   const cwd = fs.realpathSync(scratch(t));
   const finding = { id: 'note', severity: 'mention', fix: 'Run /impeccable detect later.' };
-  const submitted = JSON.stringify({ projectRoot: cwd, findings: [finding] });
+  const findings = [finding];
+  const projectedFindings = projectFindings(findings, 'agent-plugin');
+  assert.equal(findings[0], finding);
+  assert.notEqual(projectedFindings[0], finding);
+  assert.equal(finding.fix, 'Run /impeccable detect later.');
+  assert.match(projectedFindings[0].fix, /operation: detect/);
+  const submitted = JSON.stringify({ projectRoot: cwd, findings });
   const projected = JSON.parse(projectEngineOutput({ command: 'doctor', stdout: submitted, host: 'agent-plugin', cwd }));
-  assert.equal(JSON.parse(submitted).findings[0].fix, finding.fix);
   assert.equal(finding.fix, 'Run /impeccable detect later.');
   assert.match(projected.findings.find(item => item.id === 'note').fix, /operation: detect/);
 });
