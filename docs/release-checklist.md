@@ -32,6 +32,7 @@
 - [ ] Root `AGENTS.md` remains the single shared development instruction, is excluded from package content, and is not declared by either plugin manifest or a module.
 - [ ] No repository, homepage, minimum host version, MCP entry, app entry, or release claim has been added without real evidence.
 - [ ] Release fixtures cover version and manifest drift, changelog cutting, Unicode/tab/newline paths, recognizable secrets, symlinks, nested repositories, exact inventories, commit and retry binding, lightweight tags, mixed remote state, atomic push, GitHub publish and download failures, exact current releases, and byte conflicts without using a live remote.
+- [ ] Workflow contract tests verify `.github/workflows/notify-marketplace.yml` and confirm `scripts/plugin-github-release.mjs` stays separate from marketplace dispatch.
 
 The optional upstream check is not part of the offline gate. If explicitly run, record `current`, `update-available`, or `unverifiable` exactly as returned. Candidate application and a hosted workflow dispatch require separate authorization; repository simulation is not evidence that either occurred.
 
@@ -80,3 +81,8 @@ Until this section has fresh evidence, report these points as unverified, not fa
 ## Publication gate
 
 Release authorization and its boundaries are defined by the [Release Plugin skill](../.agents/skills/release-plugin/SKILL.md), including semantic-version selection and preparation. Follow [GitHub Release validation](release-validation.md) for script mechanics and retained retry evidence. Repository checks alone do not authorize publication, installation, or host activation.
+
+- [ ] Repository variable `MARKETPLACE_APP_CLIENT_ID` and secret `MARKETPLACE_APP_PRIVATE_KEY` are configured for `.github/workflows/notify-marketplace.yml` (repository checks do not verify hosted secrets).
+- [ ] Report GitHub Release publication (URL and read-back verification) separately from asynchronous Actions-driven marketplace catalog synchronization.
+- [ ] Never dispatch `sync-marketplace.yml` from the agent or release script, never poll Actions runs in a loop with `cursor[bot]`, and never bump the version or republish to work around a catalog-sync failure.
+- [ ] If `notify-marketplace.yml` or downstream `sync-marketplace.yml` fails, report the run URL and conclusion as a catalog-sync blocker; after fixing the cause, a human with `actions:write` runs `sync-marketplace.yml` (**Actions -> Synchronize Marketplace -> Run workflow**) on `geldmacher/marketplace` `main`.
