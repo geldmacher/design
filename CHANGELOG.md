@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.32.0
+
 - GitHub release ZIP installs on 0.31.2 or older cannot apply this update through their already installed `design-install-release` copy. Engine 0.1.42 makes the unpacked archive about 128.5 MiB, above the previous 128 MiB expanded-archive limit. This update raises that limit to 160 MiB for new installs. For this version jump, use the Geldmacher Marketplace, or install from a fresh checkout. Marketplace installs are unaffected.
 - Update bundled Impeccable to skill 4.13.8 and native engine 0.1.42. The skill release pins that engine and Loop 0.2.8. engine-v0.1.43 is an engine-only release and is not substituted. The upstream launcher now errors when `IMPECCABLE_BIN` is set to a missing or non-executable file. Design still runs only the verified in-package binary and still removes `IMPECCABLE_BIN` before the engine starts. The in-page detector reports repeated low-contrast, nested-card, and design-system findings per element. `foundations` is no longer a bundled command. Design keeps its Grok Build pre-write denial hook (host key `cursor`) and its Codex Node adapter. The OpenAI plugin's local-versus-web hook opt-in and automatic trust of global Codex user-scope hooks are not part of this package. Every bundled engine run still sets `IMPECCABLE_NO_TELEMETRY=1`, `IMPECCABLE_NO_TASTE=1`, `IMPECCABLE_NO_SWITCH_SYNC=1`, and `IMPECCABLE_NO_SIGN_IN_OFFER=1`.
 
