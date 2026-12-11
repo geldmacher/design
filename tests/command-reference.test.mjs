@@ -29,7 +29,8 @@ test('reference generation is deterministic, includes invocation and helpers, an
   assert.match(expected, /Bundled Impeccable \*\*4\.3\.1\*\*/);
   assert.match(expected, /`polish \[target\]` \| Refine \| Finish the interface/);
   assert.match(expected, /\.\.\/skills\/impeccable\/reference\/polish.md/);
-  for (const text of ['/design doctor', '/impeccable doctor', '/design foundations', 'does not sign in or upload', 'plain HTML page', '`diagnose`', '`teach`', '`craft`', 'local checkout']) assert.ok(expected.includes(text), text);
+  for (const text of ['/design doctor', '/impeccable doctor', 'does not sign in or upload', 'plain HTML page', '`diagnose`', '`teach`', '`craft`', 'local checkout', '`foundations` is not a bundled command']) assert.ok(expected.includes(text), text);
+  assert.doesNotMatch(expected, /\/design foundations/);
   assert.equal(f.render(), expected);
   assert.throws(() => buildCommandReference({ root: f.root, check: true }), /stale/);
   buildCommandReference({ root: f.root });

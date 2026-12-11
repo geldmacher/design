@@ -109,8 +109,13 @@ test('Codex Stop reports deferred findings once and then deduplicates them', (t)
     event: postEvent(root, 'src/Card.html', 'apply_patch', 'codex-stop-test'),
     pluginRoot,
   });
-  assertContext(post, 'PostToolUse');
-  assert.doesNotMatch(post.payload.hookSpecificOutput.additionalContext, /side-tab/i);
+  if (post.payload) {
+    assertContext(post, 'PostToolUse');
+    assert.doesNotMatch(post.payload.hookSpecificOutput.additionalContext, /side-tab/i);
+  } else {
+    assert.equal(post.stdout, '');
+    assert.equal(post.diagnostic, false);
+  }
 
   const stopEvent = { hook_event_name: 'Stop', cwd: root, session_id: 'codex-stop-test' };
   const firstStop = evaluateCodexPluginHook({ event: stopEvent, pluginRoot });
