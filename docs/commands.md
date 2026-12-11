@@ -45,42 +45,42 @@ The table below follows the bundled toolkit. The reference links open detailed i
 
 | Command and arguments | Purpose | Reference |
 |---|---|---|
-| `craft [feature description]` | Deprecated alias for new-work | [Deprecated alias for new-work](../skills/impeccable/reference/craft.md) |
-| `shape [feature to shape]` | Plan UX and UI before code, then enter new-work | [Plan UX and UI before code, then enter new-work](../skills/impeccable/reference/shape.md) |
-| `init` | Capture PRODUCT.md (alias: teach) | [Capture PRODUCT.md (alias: teach)](../skills/impeccable/reference/init.md) |
-| `document` | Generate DESIGN.md from code | [Generate DESIGN.md from code](../skills/impeccable/reference/document.md) |
-| `extract [target]` | Extract reusable tokens and components | [Extract reusable tokens and components](../skills/impeccable/reference/extract.md) |
-| `critique [area (feature, page, component...)]` | UX design review with heuristic score | [UX design review with heuristic score](../skills/impeccable/reference/critique.md) |
-| `audit [area (feature, page, component...)]` | Accessibility, performance, and responsive checks | [Accessibility, performance, and responsive checks](../skills/impeccable/reference/audit.md) ([native](../skills/impeccable/reference/audit.native.md)) |
-| `polish [target]` | Final quality pass before shipping | [Final quality pass before shipping](../skills/impeccable/reference/polish.md) |
-| `bolder [target]` | Amplify safe or bland designs | [Amplify safe or bland designs](../skills/impeccable/reference/bolder.md) |
-| `quieter [target]` | Tone down aggressive or loud designs | [Tone down aggressive or loud designs](../skills/impeccable/reference/quieter.md) |
-| `distill [target]` | Strip to essence and remove complexity | [Strip to essence and remove complexity](../skills/impeccable/reference/distill.md) |
-| `harden [target]` | Production errors, i18n, and edge cases | [Production errors, i18n, and edge cases](../skills/impeccable/reference/harden.md) |
-| `onboard [target]` | First-run flows and empty states | [First-run flows and empty states](../skills/impeccable/reference/onboard.md) |
-| `animate [target]` | Add purposeful motion | [Add purposeful motion](../skills/impeccable/reference/animate.md) |
-| `colorize [target]` | Add strategic color | [Add strategic color](../skills/impeccable/reference/colorize.md) |
-| `typeset [target]` | Improve typography and fonts | [Improve typography and fonts](../skills/impeccable/reference/typeset.md) |
-| `layout [target]` | Fix spacing, rhythm, and hierarchy | [Fix spacing, rhythm, and hierarchy](../skills/impeccable/reference/layout.md) |
-| `delight [target]` | Add personality and memorable touches | [Add personality and memorable touches](../skills/impeccable/reference/delight.md) |
-| `overdrive [target]` | Push past conventional limits | [Push past conventional limits](../skills/impeccable/reference/overdrive.md) |
-| `clarify [target]` | Improve UX copy, labels, and error messages | [Improve UX copy, labels, and error messages](../skills/impeccable/reference/clarify.md) |
-| `adapt [target] [context (mobile, tablet, print...)]` | Adapt for devices and screen sizes | [Adapt for devices and screen sizes](../skills/impeccable/reference/adapt.md) ([native](../skills/impeccable/reference/adapt.native.md)) |
-| `optimize [target]` | Diagnose and fix UI performance | [Diagnose and fix UI performance](../skills/impeccable/reference/optimize.md) |
-| `live` | Visual mode: pick elements in the browser | [Visual mode: pick elements in the browser](../skills/impeccable/reference/live.md) |
-| `generate [count] [direction] variants of [element]` | Variants or versions of a named element to choose from in the live browser; no manual picking | [Variants or versions of a named element to choose from in the live browser; no manual picking](../skills/impeccable/reference/generate.md) |
+| `craft [feature description]` | Deprecated alias for new-work | [reference/craft.md](../skills/impeccable/reference/craft.md) |
+| `shape [feature to shape]` | Plan UX and UI before code, then enter new-work | [reference/shape.md](../skills/impeccable/reference/shape.md) |
+| `init` | Capture PRODUCT.md (alias: teach) | [reference/init.md](../skills/impeccable/reference/init.md) |
+| `document` | Generate DESIGN.md from code | [reference/document.md](../skills/impeccable/reference/document.md) |
+| `extract [target]` | Extract reusable tokens and components | [reference/extract.md](../skills/impeccable/reference/extract.md) |
+| `critique [area (feature, page, component...)]` | UX design review with heuristic score | [reference/critique.md](../skills/impeccable/reference/critique.md) |
+| `audit [area (feature, page, component...)]` | Accessibility, performance, and responsive checks | [reference/audit.md](../skills/impeccable/reference/audit.md) ([reference/audit.native.md](../skills/impeccable/reference/audit.native.md)) |
+| `polish [target]` | Final quality pass before shipping | [reference/polish.md](../skills/impeccable/reference/polish.md) |
+| `bolder [target]` | Amplify safe or bland designs | [reference/bolder.md](../skills/impeccable/reference/bolder.md) |
+| `quieter [target]` | Tone down aggressive or loud designs | [reference/quieter.md](../skills/impeccable/reference/quieter.md) |
+| `distill [target]` | Strip to essence and remove complexity | [reference/distill.md](../skills/impeccable/reference/distill.md) |
+| `harden [target]` | Production errors, i18n, and edge cases | [reference/harden.md](../skills/impeccable/reference/harden.md) |
+| `onboard [target]` | First-run flows and empty states | [reference/onboard.md](../skills/impeccable/reference/onboard.md) |
+| `animate [target]` | Add purposeful motion | [reference/animate.md](../skills/impeccable/reference/animate.md) |
+| `colorize [target]` | Add strategic color | [reference/colorize.md](../skills/impeccable/reference/colorize.md) |
+| `typeset [target]` | Improve typography and fonts | [reference/typeset.md](../skills/impeccable/reference/typeset.md) |
+| `layout [target]` | Fix spacing, rhythm, and hierarchy | [reference/layout.md](../skills/impeccable/reference/layout.md) |
+| `delight [target]` | Add personality and memorable touches | [reference/delight.md](../skills/impeccable/reference/delight.md) |
+| `overdrive [target]` | Push past conventional limits | [reference/overdrive.md](../skills/impeccable/reference/overdrive.md) |
+| `clarify [target]` | Improve UX copy, labels, and error messages | [reference/clarify.md](../skills/impeccable/reference/clarify.md) |
+| `adapt [target] [context (mobile, tablet, print...)]` | Adapt for devices and screen sizes | [reference/adapt.md](../skills/impeccable/reference/adapt.md) ([reference/adapt.native.md](../skills/impeccable/reference/adapt.native.md)) |
+| `optimize [target]` | Diagnose and fix UI performance | [reference/optimize.md](../skills/impeccable/reference/optimize.md) |
+| `live` | Visual mode: pick elements in the browser | [reference/live.md](../skills/impeccable/reference/live.md) |
+| `generate [count] [direction] variants of [element]` | Variants or versions of a named element to choose from in the live browser; no manual picking | [reference/generate.md](../skills/impeccable/reference/generate.md) |
 
 ### Aliases and special operations
 
 - `teach` aliases `init`. `craft` is deprecated; describe the new interface or redesign directly instead.
 - `doctor` reports drift in canonical Impeccable project context. `/design doctor` and `/impeccable doctor` reach the same Impeccable operation; use `$` in Codex. The bundled doctor reports proposed repairs; it does not accept `--fix`. Authorize project-context changes separately.
 - `hooks <on|off|status|ignore-rule|ignore-file|ignore-value|reset>` manages optional project checks. Invoke it through Design or directly through Impeccable. Checks stay off until explicitly enabled; hook configuration does not prove fresh host activation.
-- `foundations` is not a bundled command. The engine answers `Unknown command: "foundations"`. Do not run it. It does not sign in or upload.
+- `foundations` is not a bundled command. The engine answers `Unknown command: "foundations"`. Do not run it.
 - `design-compact` proposes a short map of a long DESIGN.md and shows the saving. It writes the map only after agreement; the original moves to `.impeccable/design-full.md`. Doctor proposes it for `design-md-sprawl` and does not compact as a side effect. `design-lookup` reads one token, component, or section from that map.
 - A saved critique or audit names the page it viewed. The scores and page address go in a metadata file, not on the command line, and a saved address drops its query and fragment. The helper says whether that copy was uploaded and does not suggest signing in. Design keeps the copy in the project.
 - Standalone `pin`/`unpin` shortcut installation is disabled. Runtime code downloads and self-updates are disabled; upstream updates belong to the maintainer workflow.
 
-See the bundled [doctor](../skills/impeccable/reference/doctor.md) and [hooks](../skills/impeccable/reference/hooks.md) instructions for details.
+See the bundled [reference/doctor.md](../skills/impeccable/reference/doctor.md) and [reference/hooks.md](../skills/impeccable/reference/hooks.md) instructions for details.
 
 ### Live prerequisites and host boundaries
 

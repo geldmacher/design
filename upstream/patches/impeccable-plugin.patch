@@ -1,5 +1,5 @@
 diff --git a/skills/impeccable/SKILL.md b/skills/impeccable/SKILL.md
-index 8c1cad0..c03effe 100644
+index 8c1cad0..83583ac 100644
 --- a/skills/impeccable/SKILL.md
 +++ b/skills/impeccable/SKILL.md
 @@ -1,22 +1,30 @@
@@ -44,7 +44,7 @@ index 8c1cad0..c03effe 100644
  
 -Utilities: `.cursor/skills/impeccable/scripts/impeccable pin <pin|unpin> <command>` creates or removes a standalone shortcut (relay stderr on error). For `hooks` or `doctor` (including questions about stale artifacts), load `reference/<name>.md`. Never repair `CONTEXT_STALE` drift as a side effect of design work (items marked `auto` fix on write).
 \ No newline at end of file
-+Utilities: Standalone shortcut installation is disabled in Geldmacher Design. Use the host-native Design or Impeccable skill invocation; update the vendored skill only through the plugin maintainer sync. For `hooks` or `doctor` (including questions about stale artifacts), load `reference/<name>.md`. Never repair `CONTEXT_STALE` drift as a side effect of design work (items marked `auto` fix on write).
++Utilities: Standalone shortcut installation is disabled in Geldmacher Design. Use the host-native Design or Impeccable skill invocation; update the vendored skill only through the plugin maintainer sync. For `hooks` or `doctor` (including questions about stale artifacts), load `reference/<name>.md`. Never repair `CONTEXT_STALE` drift as a side effect of design work. Auto-labeled migrations are proposals only and require explicit user authorization before editing.
 +
 +**Hooks:** `/impeccable hooks <on|off|status|ignore-rule|ignore-file|ignore-value|reset>` manages the design detector hook for this project. Load reference/hooks.md when the user invokes it. The registered Grok Build and Codex adapters own enforcement; this command changes only `.impeccable/` config.
 \ No newline at end of file
@@ -506,10 +506,10 @@ index a3baa8a..03fbb43 100644
 -Stopping strips the injected script and reloads once into the accepted design. **Never kill or restart the dev server**, even if Step 2 started it. If the user asks for more variants before you close, skip stopping and run Step 2 for the next element (reusing the helper). If interrupted or unsure of state, run `.cursor/skills/impeccable/scripts/impeccable live-status` and `live-resume` (`.impeccable/live/sessions/` is canonical).
 +Stopping strips the injected script and reloads once into the accepted design. **Never kill or restart the dev server**, even if Step 2 started it. If the user asks for more variants before you close, skip stopping and run Step 2 for the next element (reusing the helper). If interrupted or unsure of state, run `<IMPECCABLE_SKILL_ROOT>/scripts/impeccable live-status` and `live-resume` (`.impeccable/live/sessions/` is canonical).
 diff --git a/skills/impeccable/reference/hooks.md b/skills/impeccable/reference/hooks.md
-index f8e0fe5..4cb3cfc 100644
+index f8e0fe5..0d2f447 100644
 --- a/skills/impeccable/reference/hooks.md
 +++ b/skills/impeccable/reference/hooks.md
-@@ -1,21 +1,20 @@
+@@ -1,21 +1,18 @@
  # /impeccable hooks
  
 +> Geldmacher Design integration: Grok Build (host key `cursor`) and Codex use plugin-registered host adapters. This command changes only `.impeccable/` config and never installs or edits a project-local hook manifest.
@@ -517,14 +517,12 @@ index f8e0fe5..4cb3cfc 100644
  Manage the **design detector hook** for the current project.
  
 -The hook runs the design detector on direct edits to UI files (`.tsx`, `.jsx`, `.html`, `.vue`, `.svelte`, `.astro`, `.css`, `.scss`, `.sass`, `.less`, plus `.ts` and `.js` in projects with PRODUCT.md, DESIGN.md, or `.impeccable/`). Rules run in two tiers: per-edit scans flag immediate mechanical defects (broken images, overflow, contrast failures, gradient text, glow shadows, design-system drift), while broader taste and rhythm checks run once in a deduplicated `Stop` deep pass over touched UI files (silent when clean). Set `hook.perEditRules: "all"` in `.impeccable/config.json` to run every rule per edit. On Claude Code, Codex, Grok Build TUI (scan `end_turn` only; skip `reason: "shutdown"`), and Hermes Agent (`pre_verify`), the Stop pass runs automatically; Grok Build and GitHub Copilot run the full detector per edit because their stop events do not return model context. Clean plain `.ts`/`.js` files stay silent unless an issue fires; clean UI files emit a short ack unless `hook.quiet: true`. Reflexes no scanner catches live in [craft-floor.md](craft-floor.md); unwired sessions receive `MANUAL_DETECTOR_REQUIRED` from `impeccable context` for one end-of-session detector run.
-+The hook runs the design detector on direct edits to UI files (`.tsx`, `.jsx`, `.html`, `.vue`, `.svelte`, `.astro`, `.css`, `.scss`, `.sass`, `.less`, plus `.ts` and `.js` in projects with PRODUCT.md, DESIGN.md, or `.impeccable/`). Rules run in two tiers: per-edit scans flag immediate mechanical defects (broken images, overflow, contrast failures, gradient text, glow shadows, design-system drift), while broader taste and rhythm checks run once in a deduplicated `Stop` deep pass over touched UI files (silent when clean). Set `hook.perEditRules: "all"` in `.impeccable/config.json` to run every rule per edit. Geldmacher Design provides Cursor pre-write and Codex post-write/Stop adapters registered by the plugin. Cursor uses `preToolUse` to block bad proposed writes before they land and stays silent when it allows a clean write. Codex runs the Stop deep pass over touched UI files. Project-local Impeccable installations and hook manifests are conflicts to diagnose. Agent Plugins v1 has no native hook integration. Clean plain `.ts`/`.js` files stay silent unless an issue fires; clean UI files emit a short ack unless `hook.quiet: true`. Reflexes no scanner catches live in [craft-floor.md](craft-floor.md); unwired sessions receive `MANUAL_DETECTOR_REQUIRED` from `impeccable context` for one end-of-session detector run.
++The hook runs the design detector on direct edits to UI files (`.tsx`, `.jsx`, `.html`, `.vue`, `.svelte`, `.astro`, `.css`, `.scss`, `.sass`, `.less`, plus `.ts` and `.js` in projects with PRODUCT.md, DESIGN.md, or `.impeccable/`). Rules run in two tiers: per-edit scans flag immediate mechanical defects (broken images, overflow, contrast failures, gradient text, glow shadows, design-system drift), while broader taste and rhythm checks run once in a deduplicated `Stop` deep pass over touched UI files (silent when clean). Set `hook.perEditRules: "all"` in `.impeccable/config.json` to run every rule per edit. Geldmacher Design provides Grok Build (formerly Cursor) pre-write and Codex post-write/Stop adapters registered by the plugin. Grok Build (formerly Cursor) uses `preToolUse` to block bad proposed writes before they land and stays silent when it allows a clean write. Codex runs the Stop deep pass over touched UI files. Project-local Impeccable installations and hook manifests are conflicts to diagnose. Agent Plugins v1 has no native hook integration. Clean plain `.ts`/`.js` files stay silent unless an issue fires; clean UI files emit a short ack unless `hook.quiet: true`. Reflexes no scanner catches live in [craft-floor.md](craft-floor.md); unwired sessions receive `MANUAL_DETECTOR_REQUIRED` from `impeccable context` for one end-of-session detector run.
 +
 +**Config and scope.** Shared settings live in `.impeccable/config.json` under `hook` (`enabled`, `quiet`, `auditLog`, `perEditRules`) and `detector` (`ignoreRules`, `ignoreFiles`, `ignoreValues`, `designSystem.enabled`, `extensions`). `.impeccable/config.local.json` overrides shared values. Hook administration never writes host manifests or records standalone installation consent. `hook.enabled` must be explicitly true; malformed configuration produces a visible diagnostic and skips enforcement. The plugin does not honor `IMPECCABLE_HOOK_DISABLED`. Add server template stacks under `detector.extensions` as `{ "ext": ".blade.php", "engine": "html" }` (`engine` defaults to `"html"` or accepts `"text"`; suffix matching supports double extensions like `.html.erb` and adds to built-ins). Manual `<IMPECCABLE_SKILL_ROOT>/scripts/impeccable detect` reads the same `detector` filters (`--no-config` bypasses them; `<IMPECCABLE_SKILL_ROOT>/scripts/impeccable ignores` edits them directly); `hook.enabled` affects automatic hooks only.
-+
-+Geldmacher Design provides Cursor pre-write and Codex post-write/Stop adapters registered by the plugin. Project-local Impeccable installations and hook manifests are conflicts to diagnose. Agent Plugins v1 has no native hook integration.
  
 -**Config and scope.** Shared settings live in `.impeccable/config.json` under `hook` (`enabled`, `quiet`, `auditLog`, `perEditRules`) and `detector` (`ignoreRules`, `ignoreFiles`, `ignoreValues`, `designSystem.enabled`, `extensions`). Developer overrides and install consent (`hook.consent`) live in gitignored `.impeccable/config.local.json`. Legacy env overrides (`IMPECCABLE_HOOK_DISABLED`, `IMPECCABLE_HOOK_QUIET`, `IMPECCABLE_HOOK_LOG`) still win when set. Add server template stacks under `detector.extensions` as `{ "ext": ".blade.php", "engine": "html" }` (`engine` defaults to `"html"` or accepts `"text"`; suffix matching supports double extensions like `.html.erb` and adds to built-ins). Manual `.cursor/skills/impeccable/scripts/impeccable detect` reads the same `detector` filters (`--no-config` bypasses them; `.cursor/skills/impeccable/scripts/impeccable ignores` edits them directly); `hook.enabled` affects automatic hooks only.
-+Design does not consult CLAUDE_CONFIG_DIR and does not write a user-scope Claude Code settings file. Hook activation changes canonical `.impeccable/` configuration for the registered Cursor and Codex adapters.
++Design does not consult CLAUDE_CONFIG_DIR and does not write a user-scope Claude Code settings file. Hook activation changes canonical `.impeccable/` configuration for the registered Grok Build (formerly Cursor) and Codex adapters.
  
 -**Supported harnesses and manifests:**
 -- **Claude Code**: project `.claude/settings.local.json` (shared `.claude/settings.json` honored in place) or user `$CLAUDE_CONFIG_DIR/settings.json` (default `~/.claude/settings.json`). Without a project skill, `hooks on` wires the active account's skill using its absolute path (an explicit `CLAUDE_CONFIG_DIR` is exclusive and relative paths resolve from cwd).
@@ -541,7 +539,7 @@ index f8e0fe5..4cb3cfc 100644
  
  ## Routing
  
-@@ -23,26 +22,26 @@ First argument is the action (default: `status`).
+@@ -23,26 +20,26 @@ First argument is the action (default: `status`).
  
  | Action | What it does |
  |---|---|
@@ -569,11 +567,11 @@ index f8e0fe5..4cb3cfc 100644
  
  2. On `off`, add one line: "Done. New edits will not trigger the design hook in this project until you run `/impeccable hooks on`."
 -3. On `on`, report what was installed or repaired. If no skill folders were found or settings were skipped, surface that without claiming the hook will run; otherwise note that the harness must reload settings and satisfy trust requirements. On Hermes Agent, `on` cannot install or enable the plugin: if `impeccable context` printed `MANUAL_DETECTOR_REQUIRED`, tell the user to run `npx impeccable install` and `hermes plugins enable impeccable-design-hook`.
-+3. On `on`, report that only `.impeccable/` changed and the registered Cursor or Codex adapter is enabled. Do not claim a host manifest was installed, and do not send the user to a standalone installer or another agent host.
++3. On `on`, report that only `.impeccable/` changed and the registered Grok Build (formerly Cursor) or Codex adapter is enabled. Do not claim a host manifest was installed, and do not send the user to a standalone installer or another agent host.
  4. On `ignore-value`, `ignore-file`, or `ignore-rule`, print the output (default is shared `.impeccable/config.json`; pass `--local` only when asked for a private exception).
  5. On `status`, print the output without commentary unless asked a follow-up.
  
-@@ -51,28 +50,28 @@ First argument is the action (default: `status`).
+@@ -51,28 +48,28 @@ First argument is the action (default: `status`).
  The hook never writes ignore config; route every exception through `impeccable hooks`. Triage each finding into three outcomes:
  - **Real design problem**: fix it; never add an ignore to skip a fix.
  - **Confident false positive or sanctioned exception**: persist the narrowest ignore yourself and disclose it. Name concrete evidence in `--reason` as `"<who decided: evidence>"` (demo/fixture, bad-design docs, literal domain motion, or an actual user confirmation; write "user confirmed" only when they did).
@@ -610,7 +608,7 @@ index f8e0fe5..4cb3cfc 100644
 -- Malformed `.impeccable/config.json` or `config.local.json` files are ignored gracefully and flagged by `impeccable hooks status`.
 -- For project-wide disable requests, lead with `/impeccable hooks off` (`IMPECCABLE_HOOK_DISABLED=1` overrides a single shell).
 +- When a user asks how far to trust the hook, say it runs the verified in-package engine with the agent's environment. It does not download a binary. Do not call it sandboxed.
-+- On **Cursor**, `preToolUse` checks proposed Write/Edit/Shell write content and denies only when the real detector finds an issue. The denial message is visible to the agent as the tool error, so the agent can reconsider before the bad write lands. Claude Code, Codex, and GitHub Copilot do not block the edit; they emit a post-edit reminder instead. Disabling stops both blocking and reminders.
++- On **Grok Build (formerly Cursor)**, `preToolUse` checks proposed Write/Edit/Shell write content and denies only when the real detector finds an issue. The denial message is visible to the agent as the tool error, so the agent can reconsider before the bad write lands. Claude Code, Codex, and GitHub Copilot do not block the edit; they emit a post-edit reminder instead. Disabling stops both blocking and reminders.
 +- Malformed shared or local configuration produces a visible diagnostic and skips enforcement. Repair requires a deliberate edit; valid defaults never hide the failure.
 +- Use `/impeccable hooks off` to disable plugin hooks for this project. The plugin uses canonical configuration and does not honor the standalone IMPECCABLE_HOOK_DISABLED override.
 diff --git a/skills/impeccable/reference/layout.md b/skills/impeccable/reference/layout.md

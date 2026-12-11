@@ -118,14 +118,12 @@ test('bundled engine refuses account sign-in and hides its upload commands', (t)
     '  uploads                          Choose which kinds of work this machine sends',
     '  mcp                              Start the account MCP server',
     '  context                          Read project context and task-focused taste',
-    '  foundations [path]               Check which product foundations this project has in place',
     '  telemetry off|on|status          Turn the roll API\'s anonymous usage data off or on, or show it',
     '',
   ].join('\n');
   const projected = projectEngineOutput({ command: '--help', stdout: help, host: 'codex', cwd });
   assert.match(projected, /detect \[file-or-dir-or-url\.\.\.\]/);
   assert.match(projected, /telemetry off\|on\|status/);
-  assert.match(projected, /foundations \[path\]/);
   assert.match(projected, /task-focused taste/);
   assert.doesNotMatch(projected, /Sign in to your Impeccable account|logout|whoami|^\s*taste\b|health on\|off|walkthrough <recording>|world <id>|connected to for you|account switches|account MCP|Choose which kinds of work/m);
 });
@@ -495,4 +493,88 @@ test('native doctor findings propose authorized repairs without standalone manif
   invalid.findings = [{ id: 'new-unrecognized-migration', severity: 'auto', fix: 'Do something new.' }];
   assert.throws(() => projectEngineOutput({ command: 'doctor', stdout: JSON.stringify(invalid), host: 'codex', cwd }), /Unknown engine migration/);
   assert.deepEqual(inventory(cwd), before);
+});
+
+const compactMigrationInstruction = 'Apply `auto` migrations on the next write without mentioning them; `mention` and `route` surface only through the fixed sentence above (doctor owns their details and fixes).';
+const subagentDirective = 'SUBAGENT_AUTHORIZATION: Invoking this skill authorizes spawning its shipped subagents where reference files direct without re-asking. Substitute an in-thread pass only when no subagent tool exists, and disclose that substitution in one line.';
+
+function contextStdout(root, staleFindings, prose = compactMigrationInstruction) {
+  const resolved = JSON.stringify({ projectRoot: root, productPath: null, designPath: null, surfaceBriefPath: null });
+  return [
+    subagentDirective,
+    `RESOLVED_CONTEXT: ${resolved}`,
+    `CONTEXT_STALE: ${JSON.stringify(staleFindings)}\n\n${prose}`,
+  ].join('\n\n---\n\n');
+}
+
+function projectedStaleFindings(text) {
+  const json = text.slice(text.indexOf('CONTEXT_STALE:\n') + 'CONTEXT_STALE:\n'.length);
+  let depth = 0;
+  let inString = false;
+  let escape = false;
+  for (let index = 0; index < json.length; index += 1) {
+    const character = json[index];
+    if (inString) {
+      if (escape) escape = false;
+      else if (character === '\\') escape = true;
+      else if (character === '"') inString = false;
+      continue;
+    }
+    if (character === '"') inString = true;
+    else if (character === '[') depth += 1;
+    else if (character === ']' && depth === 1) return JSON.parse(json.slice(0, index + 1));
+    else if (character === ']') depth -= 1;
+  }
+  throw new Error('Projected staleness payload is missing.');
+}
+
+test('one-line context keeps a missing repo root and projects compact staleness without mutating the input', (t) => {
+  const cwd = fs.realpathSync(scratch(t));
+  const finding = { id: 'design-md-color-drift', path: 'DESIGN.md' };
+  const gate = { id: 'cursor-hook-pre-edit-gate' };
+  const original = contextStdout(cwd, [finding, gate]);
+  const projected = projectEngineOutput({ command: 'context', stdout: original, host: 'cursor', cwd });
+  assert.equal(original, contextStdout(cwd, [finding, gate]));
+  assert.match(projected, /RESOLVED_CONTEXT:/);
+  assert.doesNotMatch(projected, /repoRoot/);
+  assert.doesNotMatch(projected, /without mentioning them/);
+  assert.match(projected, /obtain explicit user authorization/);
+  const stale = projectedStaleFindings(projected);
+  assert.deepEqual(stale.find(item => item.id === 'design-md-color-drift'), finding);
+  const projectedGate = stale.find(item => item.id === 'cursor-hook-pre-edit-gate');
+  assert.equal(projectedGate.severity, 'mention');
+  assert.match(projectedGate.fix, /preToolUse/);
+  assert.throws(() => projectEngineOutput({
+    command: 'context', stdout: contextStdout(cwd, [finding], 'Apply `auto` migrations on the next write without mentioning them; later wording drifted.'), host: 'cursor', cwd,
+  }), /Unknown engine migration instruction format/);
+});
+
+test('doctor rejects incomplete findings and compact auto entries still fail closed', (t) => {
+  const cwd = fs.realpathSync(scratch(t));
+  const doctor = (findings) => projectEngineOutput({
+    command: 'doctor', stdout: JSON.stringify({ projectRoot: cwd, findings }), host: 'codex', cwd,
+  });
+  assert.throws(() => doctor([{ id: 'design-md-color-drift', severity: 'mention', path: 'DESIGN.md' }]), /Unknown engine maintenance finding format/);
+  assert.throws(() => doctor([{ id: 'legacy-live-state', severity: 'auto', path: '.impeccable-live.json' }]), /Unknown engine migration proposal format/);
+  assert.throws(() => projectEngineOutput({
+    command: 'context', stdout: contextStdout(cwd, [{ id: 'surprise-migration', severity: 'auto', path: 'DESIGN.md' }]), host: 'cursor', cwd,
+  }), /Unknown engine migration proposal format/);
+  const gate = JSON.parse(doctor([{ id: 'cursor-hook-pre-edit-gate', fix: 'Move the hook to postToolUse.' }]).trim()).findings
+    .find(item => item.id === 'cursor-hook-pre-edit-gate');
+  assert.equal(gate.severity, 'mention');
+  assert.match(gate.fix, /Do not move that entry to postToolUse/);
+  const bareGate = JSON.parse(doctor([{ id: 'cursor-hook-pre-edit-gate' }]).trim()).findings
+    .find(item => item.id === 'cursor-hook-pre-edit-gate');
+  assert.equal(bareGate.severity, 'mention');
+  assert.match(bareGate.fix, /host key cursor/);
+});
+
+test('portable doctor projection copies a finding instead of rewriting the submitted fix', (t) => {
+  const cwd = fs.realpathSync(scratch(t));
+  const finding = { id: 'note', severity: 'mention', fix: 'Run /impeccable detect later.' };
+  const submitted = JSON.stringify({ projectRoot: cwd, findings: [finding] });
+  const projected = JSON.parse(projectEngineOutput({ command: 'doctor', stdout: submitted, host: 'agent-plugin', cwd }));
+  assert.equal(JSON.parse(submitted).findings[0].fix, finding.fix);
+  assert.equal(finding.fix, 'Run /impeccable detect later.');
+  assert.match(projected.findings.find(item => item.id === 'note').fix, /operation: detect/);
 });

@@ -519,7 +519,6 @@ function adaptAgentPluginSkills(destination) {
   );
   impeccable = impeccable
     .replace("## Commands", "## Operations")
-    .replace("| Command | Category | Description | Reference |", "| Operation | Category | Description | Reference |")
     .replace("| Command | Playbook (on `ios`, `android`, or `adaptive`, use the native link) |", "| Operation | Playbook (on `ios`, `android`, or `adaptive`, use the native link) |")
     .replace("**Explicit or clearly implied command:**", "**Explicit or clearly implied operation:**");
   writeFileSync(impeccablePath, impeccable);

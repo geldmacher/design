@@ -20,26 +20,20 @@ export function renderCommandReference({ skillRoot, version }) {
   const sections = [...skill.matchAll(/^## Commands\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/gm)];
   if (sections.length !== 1) fail('expected one Commands section in SKILL.md.');
   const table = sections[0][1].trimStart().split(/\r?\n/);
-  const legacyHeader = '| Command | Category | Description | Reference |';
   const playbookHeader = '| Command | Playbook (on `ios`, `android`, or `adaptive`, use the native link) |';
-  const format = table[0] === legacyHeader && table[1] === '|---|---|---|---|'
-    ? 'legacy'
-    : table[0] === playbookHeader && table[1] === '|---|---|'
-      ? 'playbook'
-      : '';
-  if (!format) fail('unknown Commands table format; review the upstream change.');
+  if (table[0] !== playbookHeader || table[1] !== '|---|---|') fail('unknown Commands table format; review the upstream change.');
   const metadata = JSON.parse(fs.readFileSync(path.join(skillRoot, 'scripts/command-metadata.json'), 'utf8'));
   const rows = [];
   const names = new Set();
   function referenceLinks(text) {
     let count = 0;
-    const linked = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, target) => {
+    const linked = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, _label, target) => {
       const file = target.split('#')[0];
       if (!/^reference\/[a-zA-Z0-9_./-]+\.md$/.test(file) || file.split('/').includes('..') || !fs.existsSync(path.join(skillRoot, file))) {
         fail(`missing or unsupported reference: ${target}`);
       }
       count += 1;
-      return `[${label}](../skills/impeccable/${target})`;
+      return `[${file}](../skills/impeccable/${target})`;
     });
     const leftover = linked.replace(/\[[^\]]+\]\([^)]+\)/g, '').replace(/[()]/g, '').trim().replace(/· native:/g, '').trim();
     if (!count || leftover) fail(`unknown reference cell: ${text}`);
@@ -47,9 +41,7 @@ export function renderCommandReference({ skillRoot, version }) {
   }
   for (const line of table.slice(2)) {
     if (!line.trim()) break;
-    const cells = format === 'legacy'
-      ? line.match(/^\|\s*`([a-z][a-z0-9-]*)([^`]*)`\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|$/)
-      : line.match(/^\|\s*`([a-z][a-z0-9-]*)([^`]*)`\s*\|\s*([^|]+?)\s*\|$/);
+    const cells = line.match(/^\|\s*`([a-z][a-z0-9-]*)([^`]*)`\s*\|\s*([^|]+?)\s*\|$/);
     if (!cells) fail(`unknown command row: ${line}`);
     const name = cells[1];
     const inlineArgs = cells[2];
@@ -60,12 +52,8 @@ export function renderCommandReference({ skillRoot, version }) {
       fail(`missing or invalid metadata for ${name}.`);
     }
     const args = inlineArgs.trim() ? inlineArgs : (entry.argumentHint ? ` ${entry.argumentHint}` : '');
-    if (format === 'legacy') {
-      rows.push(`| \`${name}${args}\` | ${cells[3]} | ${cells[4]} | ${referenceLinks(cells[5])} |`);
-    } else {
-      const purpose = cells[3].match(/\[([^\]]+)\]/)?.[1] || cells[3];
-      rows.push(`| \`${name}${args}\` | ${purpose} | ${referenceLinks(cells[3])} |`);
-    }
+    const purpose = cells[3].match(/\[([^\]]+)\]/)?.[1] || cells[3];
+    rows.push(`| \`${name}${args}\` | ${purpose} | ${referenceLinks(cells[3])} |`);
   }
   if (!rows.length || Object.keys(metadata).length !== names.size || Object.keys(metadata).some(name => !names.has(name))) {
     fail('Commands table and command-metadata inventory differ.');
@@ -117,9 +105,8 @@ export function renderCommandReference({ skillRoot, version }) {
     '',
     'The table below follows the bundled toolkit. The reference links open detailed instructions used by the assistant; you do not need to read them to start.',
     '',
-    format === 'legacy'
-      ? '| Command and arguments | Category | Purpose | Reference |\n|---|---|---|---|'
-      : '| Command and arguments | Purpose | Reference |\n|---|---|---|',
+    '| Command and arguments | Purpose | Reference |',
+    '|---|---|---|',
     ...rows,
     '',
     '### Aliases and special operations',
@@ -127,7 +114,7 @@ export function renderCommandReference({ skillRoot, version }) {
     '- `teach` aliases `init`. `craft` is deprecated; describe the new interface or redesign directly instead.',
     '- `doctor` reports drift in canonical Impeccable project context. `/design doctor` and `/impeccable doctor` reach the same Impeccable operation; use `$` in Codex. The bundled doctor reports proposed repairs; it does not accept `--fix`. Authorize project-context changes separately.',
     '- `hooks <on|off|status|ignore-rule|ignore-file|ignore-value|reset>` manages optional project checks. Invoke it through Design or directly through Impeccable. Checks stay off until explicitly enabled; hook configuration does not prove fresh host activation.',
-    '- `foundations` is not a bundled command. The engine answers `Unknown command: "foundations"`. Do not run it. It does not sign in or upload.',
+    '- `foundations` is not a bundled command. The engine answers `Unknown command: "foundations"`. Do not run it.',
     '- `design-compact` proposes a short map of a long DESIGN.md and shows the saving. It writes the map only after agreement; the original moves to `.impeccable/design-full.md`. Doctor proposes it for `design-md-sprawl` and does not compact as a side effect. `design-lookup` reads one token, component, or section from that map.',
     '- A saved critique or audit names the page it viewed. The scores and page address go in a metadata file, not on the command line, and a saved address drops its query and fragment. The helper says whether that copy was uploaded and does not suggest signing in. Design keeps the copy in the project.',
     '- Standalone `pin`/`unpin` shortcut installation is disabled. Runtime code downloads and self-updates are disabled; upstream updates belong to the maintainer workflow.',

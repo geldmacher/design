@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import test from 'node:test';
 import { buildCommandReference, renderCommandReference } from '../scripts/build-command-reference.mjs';
 
+const playbookHeader = '| Command | Playbook (on `ios`, `android`, or `adaptive`, use the native link) |';
+
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'design-command-reference-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -14,9 +16,12 @@ function fixture(t) {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, value);
   };
-  for (const name of ['polish', 'doctor', 'hooks', 'foundations']) write(`skills/impeccable/reference/${name}.md`, `# ${name}\n`);
-  const skill = '---\nname: impeccable\nmetadata:\n  version: "4.3.1"\n---\n\n## Commands\n\n| Command | Category | Description | Reference |\n|---|---|---|---|\n| `polish [target]` | Refine | Finish the interface | [reference/polish.md](reference/polish.md) |\n\nRouting:\nOther instructions.\n';
-  const metadata = { polish: { description: 'Polish the interface', argumentHint: '[target]' } };
+  for (const name of ['polish', 'audit', 'audit.native', 'doctor', 'hooks']) write(`skills/impeccable/reference/${name}.md`, `# ${name}\n`);
+  const skill = `---\nname: impeccable\nmetadata:\n  version: "4.3.1"\n---\n\n## Commands\n\n${playbookHeader}\n|---|---|\n| \`polish [target]\` | [Finish the interface](reference/polish.md) |\n| \`audit\` | [Check quality](reference/audit.md) ([native](reference/audit.native.md)) |\n\nRouting:\nOther instructions.\n`;
+  const metadata = {
+    polish: { description: 'Polish the interface', argumentHint: '[target]' },
+    audit: { description: 'Check quality', argumentHint: '' },
+  };
   write('skills/impeccable/SKILL.md', skill);
   write('skills/impeccable/scripts/command-metadata.json', JSON.stringify(metadata));
   write('upstream/impeccable.pin.json', JSON.stringify({ version: '4.3.1' }));
@@ -27,10 +32,11 @@ test('reference generation is deterministic, includes invocation and helpers, an
   const f = fixture(t);
   const expected = f.render();
   assert.match(expected, /Bundled Impeccable \*\*4\.3\.1\*\*/);
-  assert.match(expected, /`polish \[target\]` \| Refine \| Finish the interface/);
-  assert.match(expected, /\.\.\/skills\/impeccable\/reference\/polish.md/);
-  for (const text of ['/design doctor', '/impeccable doctor', 'does not sign in or upload', 'plain HTML page', '`diagnose`', '`teach`', '`craft`', 'local checkout', '`foundations` is not a bundled command']) assert.ok(expected.includes(text), text);
-  assert.doesNotMatch(expected, /\/design foundations/);
+  assert.match(expected, /`polish \[target\]` \| Finish the interface \| \[reference\/polish\.md\]\(\.\.\/skills\/impeccable\/reference\/polish\.md\)/);
+  assert.match(expected, /`audit` \| Check quality \| \[reference\/audit\.md\]\(\.\.\/skills\/impeccable\/reference\/audit\.md\) \(\[reference\/audit\.native\.md\]\(\.\.\/skills\/impeccable\/reference\/audit\.native\.md\)\)/);
+  assert.doesNotMatch(expected, /\[Finish the interface\]|\[Check quality\]|\[native\]/);
+  for (const text of ['/design doctor', '/impeccable doctor', 'plain HTML page', '`diagnose`', '`teach`', '`craft`', 'local checkout', '`foundations` is not a bundled command', 'Do not run it.']) assert.ok(expected.includes(text), text);
+  assert.doesNotMatch(expected, /\/design foundations|does not sign in or upload/);
   assert.equal(f.render(), expected);
   assert.throws(() => buildCommandReference({ root: f.root, check: true }), /stale/);
   buildCommandReference({ root: f.root });
@@ -42,16 +48,16 @@ test('reference generation is deterministic, includes invocation and helpers, an
 
 test('added, removed, renamed and changed commands follow the source table', t => {
   const f = fixture(t);
-  const added = '| `refine [page]` | Fix | Refine a page | [reference/polish.md](reference/polish.md) |';
+  const added = '| `refine [page]` | [Refine a page](reference/polish.md) |';
   f.write('skills/impeccable/SKILL.md', f.skill.replace('\n\nRouting:', `\n${added}\n\nRouting:`));
   assert.throws(f.render, /metadata for refine/);
   f.write('skills/impeccable/scripts/command-metadata.json', JSON.stringify({ ...f.metadata, refine: { description: 'Refine', argumentHint: '[page]' } }));
-  assert.match(f.render(), /`refine \[page\]` \| Fix \| Refine a page/);
-  f.write('skills/impeccable/SKILL.md', f.skill.replace('`polish [target]` | Refine | Finish the interface', '`refine [page]` | Fix | New purpose'));
+  assert.match(f.render(), /`refine \[page\]` \| Refine a page \| \[reference\/polish\.md\]/);
+  f.write('skills/impeccable/SKILL.md', f.skill.replace('| `polish [target]` | [Finish the interface](reference/polish.md) |', '| `refine [page]` | [New purpose](reference/polish.md) |'));
   assert.throws(f.render, /inventor.*differ/);
-  f.write('skills/impeccable/scripts/command-metadata.json', JSON.stringify({ refine: { description: 'Refine', argumentHint: '[page]' } }));
+  f.write('skills/impeccable/scripts/command-metadata.json', JSON.stringify({ refine: { description: 'Refine', argumentHint: '[page]' }, audit: f.metadata.audit }));
   const renamed = f.render();
-  assert.match(renamed, /`refine \[page\]` \| Fix \| New purpose/);
+  assert.match(renamed, /`refine \[page\]` \| New purpose \| \[reference\/polish\.md\]/);
   assert.doesNotMatch(renamed, /\| `polish \[target\]`/);
 });
 
@@ -62,7 +68,7 @@ test('version drift, malformed tables, duplicate commands and missing references
   assert.match(renderCommandReference({ skillRoot: f.skillRoot, version: '4.3.2' }), /\*\*4\.3\.2\*\*/);
   for (const [skill, error] of [
     [f.skill.replace('## Commands', '## Operations'), /Commands section/],
-    [f.skill.replace('| Category |', '| Kind |'), /table format/],
+    [f.skill.replace(playbookHeader, '| Kind |'), /table format/],
     [f.skill.replace('`polish [target]`', 'polish'), /command row/],
     [f.skill.replace('(reference/polish.md)', '(reference/missing.md)'), /missing or unsupported reference/],
     [f.skill.replace('\n\nRouting:', '\n' + f.skill.split('\n').find(line => line.startsWith('| `polish')) + '\n\nRouting:'), /duplicate command/],

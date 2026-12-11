@@ -37,7 +37,7 @@
       "local-report-without-sign-in"
     ],
     "patch": "upstream/patches/impeccable-plugin.patch",
-    "patchSha256": "060fe998a8934c42b8916bbd5f3d1251aa4d60444f863464d0c715ca8d7458e3",
+    "patchSha256": "3b7ec48a5264f8b93dc3b0bd2ec451783dab1fbb5e69acc32c8bf4c1407fc6b4",
     "files": [
       {
         "source": ".cursor/agents/impeccable-asset-producer.md",
@@ -288,7 +288,7 @@
         "source": ".cursor/skills/impeccable/reference/hooks.md",
         "destination": "skills/impeccable/reference/hooks.md",
         "sourceSha256": "52d072acfeb190e28b746a6c9f7cf756a6bf62418164751f0ba8325efbb5e096",
-        "vendoredSha256": "d69008ab4122e90483e46069802ca134b14088fc5d9f2a1bed4d09cb0eb86771",
+        "vendoredSha256": "1572609d91ac3b403bfac26d0987a4712734c62ac7a32adc18c8ed8bb6d2d198",
         "transformations": [
           "plugin-project-maintenance",
           "replace-project-hook-installation-with-plugin-hook",
@@ -600,7 +600,7 @@
         "source": ".cursor/skills/impeccable/SKILL.md",
         "destination": "skills/impeccable/SKILL.md",
         "sourceSha256": "c1fa3a4d7f7796f193ee589e1b62f0dee2c7ac2db7e518ac81b419d562eac8d6",
-        "vendoredSha256": "0288bce7952ae9e304eece6272b9d49ea5ee89fdf9e04300cb85ed0effa15c4f",
+        "vendoredSha256": "b4b73bc9c33a7f25026a8d16d11dbc38efac4f5916e6b9aae93458bed89642c6",
         "transformations": [
           "agent-skills-frontmatter",
           "scoped-skill-discovery",

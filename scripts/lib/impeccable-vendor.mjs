@@ -218,7 +218,7 @@ export function transformSkillFile(relativePath, original, version) {
   ],
   [
     "On Claude Code, Codex, Grok Build TUI (scan `end_turn` only; skip `reason: \"shutdown\"`), and Hermes Agent (`pre_verify`), the Stop pass runs automatically; Grok Build and GitHub Copilot run the full detector per edit because their stop events do not return model context.",
-    "Geldmacher Design provides Cursor pre-write and Codex post-write/Stop adapters registered by the plugin. Cursor uses `preToolUse` to block bad proposed writes before they land and stays silent when it allows a clean write. Codex runs the Stop deep pass over touched UI files. Project-local Impeccable installations and hook manifests are conflicts to diagnose. Agent Plugins v1 has no native hook integration."
+    "Geldmacher Design provides Grok Build (formerly Cursor) pre-write and Codex post-write/Stop adapters registered by the plugin. Grok Build (formerly Cursor) uses `preToolUse` to block bad proposed writes before they land and stays silent when it allows a clean write. Codex runs the Stop deep pass over touched UI files. Project-local Impeccable installations and hook manifests are conflicts to diagnose. Agent Plugins v1 has no native hook integration."
   ],
   [
     "| `status` | Print hook state, shared/local config paths, ignores, env overrides, and actual manifest wiring per harness. |",
@@ -234,7 +234,7 @@ export function transformSkillFile(relativePath, original, version) {
   ],
   [
     "3. On `on`, report what was installed or repaired. If no skill folders were found or settings were skipped, surface that without claiming the hook will run; otherwise note that the harness must reload settings and satisfy trust requirements. On Hermes Agent, `on` cannot install or enable the plugin: if `impeccable context` printed `MANUAL_DETECTOR_REQUIRED`, tell the user to run `npx impeccable install` and `hermes plugins enable impeccable-design-hook`.",
-    "3. On `on`, report that only `.impeccable/` changed and the registered Cursor or Codex adapter is enabled. Do not claim a host manifest was installed, and do not send the user to a standalone installer or another agent host."
+    "3. On `on`, report that only `.impeccable/` changed and the registered Grok Build (formerly Cursor) or Codex adapter is enabled. Do not claim a host manifest was installed, and do not send the user to a standalone installer or another agent host."
   ],
   [
     "- **Unsure**: leave it standing with a one-line reason; ask only when you cannot decide.",
@@ -246,7 +246,7 @@ export function transformSkillFile(relativePath, original, version) {
   ],
   [
     "- Post-edit hooks emit reminders and never block writes (only legacy Grok Build `preToolUse` gates block until migrated).",
-    "- On **Cursor**, `preToolUse` checks proposed Write/Edit/Shell write content and denies only when the real detector finds an issue. The denial message is visible to the agent as the tool error, so the agent can reconsider before the bad write lands. Claude Code, Codex, and GitHub Copilot do not block the edit; they emit a post-edit reminder instead. Disabling stops both blocking and reminders."
+    "- On **Grok Build (formerly Cursor)**, `preToolUse` checks proposed Write/Edit/Shell write content and denies only when the real detector finds an issue. The denial message is visible to the agent as the tool error, so the agent can reconsider before the bad write lands. Claude Code, Codex, and GitHub Copilot do not block the edit; they emit a post-edit reminder instead. Disabling stops both blocking and reminders."
   ],
   [
     "- Malformed `.impeccable/config.json` or `config.local.json` files are ignored gracefully and flagged by `impeccable hooks status`.",
@@ -277,9 +277,7 @@ export function transformSkillFile(relativePath, original, version) {
     for (const [before, after] of replacements) text = mustReplace(text, before, after, `plugin maintenance contract: ${before}`);
     if (relativePath === "reference/hooks.md") {
       text = replaceSection(text, "**Supported harnesses and manifests:**", "## Routing", [
-        "Geldmacher Design provides Cursor pre-write and Codex post-write/Stop adapters registered by the plugin. Project-local Impeccable installations and hook manifests are conflicts to diagnose. Agent Plugins v1 has no native hook integration.",
-        "",
-        "Design does not consult CLAUDE_CONFIG_DIR and does not write a user-scope Claude Code settings file. Hook activation changes canonical `.impeccable/` configuration for the registered Cursor and Codex adapters.",
+        "Design does not consult CLAUDE_CONFIG_DIR and does not write a user-scope Claude Code settings file. Hook activation changes canonical `.impeccable/` configuration for the registered Grok Build (formerly Cursor) and Codex adapters.",
         "",
         "Status reports the plugin adapter's canonical configuration and any project-install conflicts. It does not read harness manifests, Claude account settings, or another agent's plugin directory, and it does not repair them.",
         "",
@@ -347,7 +345,7 @@ export function transformSkillFile(relativePath, original, version) {
       text = mustReplace(
         text,
         "Utilities: `.cursor/skills/impeccable/scripts/impeccable pin <pin|unpin> <command>` creates or removes a standalone shortcut (relay stderr on error). For `hooks` or `doctor` (including questions about stale artifacts), load `reference/<name>.md`. Never repair `CONTEXT_STALE` drift as a side effect of design work (items marked `auto` fix on write).",
-        "Utilities: Standalone shortcut installation is disabled in Geldmacher Design. Use the host-native Design or Impeccable skill invocation; update the vendored skill only through the plugin maintainer sync. For `hooks` or `doctor` (including questions about stale artifacts), load `reference/<name>.md`. Never repair `CONTEXT_STALE` drift as a side effect of design work (items marked `auto` fix on write).\n\n**Hooks:** `/impeccable hooks <on|off|status|ignore-rule|ignore-file|ignore-value|reset>` manages the design detector hook for this project. Load reference/hooks.md when the user invokes it. The registered Grok Build and Codex adapters own enforcement; this command changes only `.impeccable/` config.",
+        "Utilities: Standalone shortcut installation is disabled in Geldmacher Design. Use the host-native Design or Impeccable skill invocation; update the vendored skill only through the plugin maintainer sync. For `hooks` or `doctor` (including questions about stale artifacts), load `reference/<name>.md`. Never repair `CONTEXT_STALE` drift as a side effect of design work. Auto-labeled migrations are proposals only and require explicit user authorization before editing.\n\n**Hooks:** `/impeccable hooks <on|off|status|ignore-rule|ignore-file|ignore-value|reset>` manages the design detector hook for this project. Load reference/hooks.md when the user invokes it. The registered Grok Build and Codex adapters own enforcement; this command changes only `.impeccable/` config.",
         "SKILL Pin / Unpin",
       );
       operations.push("redirect-standalone-installer");

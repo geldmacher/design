@@ -111,42 +111,39 @@ function resolvedProject(report) {
 
 const selectionInstructions = 'Show each app with its productStatus/productPath and designStatus/designPath so the user can see child overrides, inherited root files, fallback files, or missing files before choosing. Ask the user which app Impeccable should use, then rerun Impeccable helper commands from that child app cwd using this same scripts directory. Use `--target <path>` only as a fallback when changing cwd is not possible, or when the user explicitly named a file/path.';
 const migrationInstruction = 'By severity: `auto` is a migration the next write to that file performs anyway, so apply it then and do not raise it with the user.';
+const compactMigrationInstruction = 'Apply `auto` migrations on the next write without mentioning them; `mention` and `route` surface only through the fixed sentence above (doctor owns their details and fixes).';
 const migrationPolicy = 'By severity: `auto` describes a proposed mechanical migration. Report its scope and obtain explicit user authorization before changing project context; never migrate it automatically.';
+const compactMigrationPolicy = 'By severity: `auto` describes a proposed mechanical migration. Report its scope and obtain explicit user authorization before changing project context; never migrate it automatically. `mention` and `route` stay visible; doctor owns their details.';
+const hookConflictFix = 'Report the project-local hook manifest conflict. Preserve the manifest; review and explicitly authorize any separate repair. Plugin hook administration changes only .impeccable/ configuration.';
+const preEditGateFix = 'Design registers a pre-write adapter (host key cursor, event preToolUse). Do not move that entry to postToolUse, and do not run doctor --fix or update to migrate it.';
 
-function projectFindings(findings, host) {
+function projectFindings(findings, host, { compact = false } = {}) {
   return findings.flatMap((finding) => {
     // The pinned engine reports every project without a host manifest. Design
     // registers its own adapters and does not install that manifest.
     if (finding?.id === 'hook-not-installed') return [];
-    const projected = projectMaintenanceFinding(finding);
-    if (host === 'agent-plugin' && typeof projected.fix === 'string') projected.fix = portableInstruction(projected.fix);
+    const projected = projectMaintenanceFinding(finding, { compact });
+    if (host === 'agent-plugin' && typeof projected.fix === 'string') return [{ ...projected, fix: portableInstruction(projected.fix) }];
     return [projected];
   });
 }
 
-function projectMaintenanceFinding(finding) {
+function projectMaintenanceFinding(finding, { compact = false } = {}) {
   if (!finding || typeof finding.id !== 'string') throw new Error('Unknown engine maintenance finding format.');
-  // Engine 0.1.42 keeps full text only for migrations and deprecated fields.
-  // Other staleness entries are id and path; the fixed sentence carries the rest.
-  if (typeof finding.fix !== 'string') {
-    if (finding.path != null && typeof finding.path !== 'string') throw new Error('Unknown engine maintenance finding format.');
-    return finding;
+  if (finding.path != null && typeof finding.path !== 'string') throw new Error('Unknown engine maintenance finding format.');
+  const hasFix = typeof finding.fix === 'string';
+  // Doctor reports keep a fix sentence. Compact staleness entries may be only
+  // an id and a path, but that shorter shape never skips a guarded finding.
+  if (!compact && !hasFix && finding.severity !== 'auto' && !['hook-script-missing', 'hook-enabled-conflict', 'cursor-hook-pre-edit-gate'].includes(finding.id)) {
+    throw new Error('Unknown engine maintenance finding format.');
   }
-  if (finding.id === 'hook-script-missing' || finding.id === 'hook-enabled-conflict') {
-    return { ...finding, fix: 'Report the project-local hook manifest conflict. Preserve the manifest; review and explicitly authorize any separate repair. Plugin hook administration changes only .impeccable/ configuration.' };
-  }
-  if (finding.id === 'cursor-hook-pre-edit-gate') {
-    return {
-      ...finding,
-      severity: 'mention',
-      fix: 'Design registers a pre-write adapter (host key cursor, event preToolUse). Do not move that entry to postToolUse, and do not run doctor --fix or update to migrate it.',
-    };
-  }
+  if (finding.id === 'hook-script-missing' || finding.id === 'hook-enabled-conflict') return { ...finding, fix: hookConflictFix };
+  if (finding.id === 'cursor-hook-pre-edit-gate') return { ...finding, severity: 'mention', fix: preEditGateFix };
   if (finding.severity === 'auto') {
-    if (!['legacy-live-state', 'design-sidecar-legacy-path'].includes(finding.id) || !finding.fix.endsWith('No user decision is needed.')) throw new Error('Unknown engine migration proposal format.');
+    if (!['legacy-live-state', 'design-sidecar-legacy-path'].includes(finding.id) || !hasFix || !finding.fix.endsWith('No user decision is needed.')) throw new Error('Unknown engine migration proposal format.');
     return { ...finding, fix: finding.fix.replace('No user decision is needed.', 'This is a proposal only. Preview the exact file changes and obtain explicit user authorization before applying them.') };
   }
-  return finding;
+  return { ...finding };
 }
 
 function portableInstruction(text) {
@@ -341,12 +338,12 @@ function projectStaleSection(section, host) {
   if (!Array.isArray(findings)) throw new Error('Unknown engine staleness findings format.');
   const prose = payload.slice(leading + end + 1);
   if (multiline && !prose.includes(migrationInstruction)) throw new Error('Unknown engine migration instruction format.');
-  if (!multiline && !prose.includes('Apply `auto` migrations on the next write without mentioning them')) throw new Error('Unknown engine migration instruction format.');
-  const projected = projectFindings(findings, host);
+  if (!multiline && !prose.includes(compactMigrationInstruction)) throw new Error('Unknown engine migration instruction format.');
+  const projected = projectFindings(findings, host, { compact: true });
   if (!projected.length) return '';
   const policy = prose
     .replace(migrationInstruction, migrationPolicy)
-    .replace('Apply `auto` migrations on the next write without mentioning them; `mention` and `route` surface only through the fixed sentence above (doctor owns their details and fixes).', 'By severity: `auto` describes a proposed mechanical migration. Report its scope and obtain explicit user authorization before changing project context; never migrate it automatically. `mention` and `route` stay visible; doctor owns their details.')
+    .replace(compactMigrationInstruction, compactMigrationPolicy)
     .replace('They are already throttled, so say them plainly rather than hedging about whether they matter.', 'Report them once per task; the plugin isolates the notice cache for each invocation.');
   return `CONTEXT_STALE:\n${JSON.stringify(projected, null, 2)}${policy}`;
 }
@@ -402,7 +399,7 @@ export function projectEngineOutput({ command, stdout, host, cwd }) {
     const root = resolvedProject(report);
     report.pluginHook = { host, ...readHookActivation(root), evidence: 'configuration-only' };
     if (host === 'agent-plugin' || host === 'opencode') report.pluginHook = { host, state: 'unavailable', enabled: false };
-    report.findings = projectFindings(report.findings, host);
+    report.findings = projectFindings(report.findings, host, { compact: false });
     report.findings.push(...detectProjectConflicts(root, { host }));
     report.migrationPolicy = 'Report proposed migrations; obtain explicit user authorization before editing project context. Plugin doctor never applies migrations.';
     stdout = `${JSON.stringify(report, null, 2)}\n`;
