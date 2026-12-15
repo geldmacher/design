@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.33.0
+
+- Shorten the shared Design instructions and add `diagnose --compact --json` for routine checks. Full diagnostics remain available.
+- Reuse the app assessment across ordinary edits. When work moves to a different file or route, load the matching surface brief and discard the previous one.
+- Add `check-captures --json` for web finish reviews. Missing or damaged PNGs require a fresh capture and another check before visual approval. Ordinary edits stay unblocked.
+- Add regression tests and a blind comparison protocol for five UI tasks. The bundled Impeccable and Motion versions are unchanged.
+
 ## 0.32.1
 
 - Document and test the release boundary between GitHub Release publication and automatic `geldmacher/marketplace` catalog synchronization via `.github/workflows/notify-marketplace.yml`, and verify that workflow's presence in plugin validation.
