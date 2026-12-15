@@ -13,8 +13,14 @@ export async function prepareEngine({ version, repository, directory, fetchImpl,
   const release = await response.json();
   if (release.draft || release.prerelease || release.tag_name !== tag) throw new Error('Engine release is not stable.');
   execFileSync('git', ['-C', repository, 'fetch', '--quiet', '--depth=1', 'origin', `refs/tags/${tag}:refs/tags/${tag}`]);
-  const git = (ref) => execFileSync('git', ['-C', repository, 'rev-parse', ref], { encoding: 'utf8' }).trim();
-  const engine = { version, tag, tagObject: git(tag), commit: git(`${tag}^{commit}`), releaseId: release.id, assets: {} };
+  const git = (...args) => execFileSync('git', ['-C', repository, ...args], { encoding: 'utf8' }).trim();
+  const tagType = git('cat-file', '-t', tag);
+  if (tagType !== 'tag' && tagType !== 'commit') throw new Error(`Engine tag ${tag} must be an annotated or lightweight commit tag.`);
+  const tagObject = git('rev-parse', tag);
+  const commit = git('rev-parse', `${tag}^{commit}`);
+  if (tagType === 'commit' && tagObject !== commit) throw new Error(`Lightweight engine tag ${tag} object does not match commit.`);
+  if (tagType === 'tag' && tagObject === commit) throw new Error(`Annotated engine tag ${tag} must not share its commit SHA.`);
+  const engine = { version, tag, tagObject, commit, releaseId: release.id, assets: {} };
   for (const platform of enginePlatforms) {
     const name = engineFile(platform);
     const url = `https://github.com/pbakaus/impeccable/releases/download/${tag}/${name}`;

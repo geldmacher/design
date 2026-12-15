@@ -713,6 +713,31 @@ test("annotated tag identity mismatch aborts candidate preparation", (t) => {
   assert.throws(() => createCandidateFromInputs({ root: fixture.repository, source: fixture.source, archive: fixture.archive, pin: wrongPin }), /tag object mismatch/);
 });
 
+test("lightweight commit tags are accepted with exact SHA binding while non-commit tags are rejected", (t) => {
+  const fixture = candidateFixture(t);
+  execFileSync("git", ["-C", fixture.source, "tag", "-f", fixture.tag, fixture.commit]);
+  const lightweightPin = { ...fixture.candidatePin, tagObject: fixture.commit };
+  const candidate = createCandidateFromInputs({
+    root: fixture.repository,
+    source: fixture.source,
+    archive: fixture.archive,
+    pin: lightweightPin,
+    engineDirectory: repositoryRoot,
+    createdAt: fixedTime,
+  });
+  const manifest = JSON.parse(readFileSync(join(candidate.path, "candidate.json"), "utf8"));
+  assert.equal(manifest.identity.upstream.tagObject, fixture.commit);
+  assert.equal(manifest.identity.upstream.commit, fixture.commit);
+
+  const tree = execFileSync("git", ["-C", fixture.source, "rev-parse", "HEAD^{tree}"], { encoding: "utf8" }).trim();
+  execFileSync("git", ["-C", fixture.source, "tag", "-f", fixture.tag, tree]);
+  const treePin = { ...fixture.candidatePin, tagObject: tree };
+  assert.throws(
+    () => createCandidateFromInputs({ root: fixture.repository, source: fixture.source, archive: fixture.archive, pin: treePin, engineDirectory: repositoryRoot }),
+    /rev-parse|Unsupported Git tag object type|commit/,
+  );
+});
+
 test("issue reconciliation writes only one marked issue for update-available", async () => {
   const result = evaluateReleases(pin(), [release("4.0.4"), release("4.0.5")], fixedTime);
   const desired = renderUpdateIssue(result);

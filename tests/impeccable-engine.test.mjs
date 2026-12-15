@@ -75,7 +75,7 @@ test('runtime overrides cannot replace binary, provider, skill root, update poli
   const cwd = scratch(t);
   let observed;
   const result = runBundledImpeccable({ pluginRoot, cwd, host: 'codex', command: 'engine-probe',
-    env: { IMPECCABLE_BIN: '/outside/engine', IMPECCABLE_PROVIDER_ID: 'cursor', IMPECCABLE_SKILL_DIR: '/outside', IMPECCABLE_NO_UPDATE_CHECK: '0', IMPECCABLE_NO_TELEMETRY: '0', IMPECCABLE_NO_TASTE: '0', IMPECCABLE_NO_SIGN_IN_OFFER: '0', IMPECCABLE_CACHE_ROOT: '/outside' },
+    env: { IMPECCABLE_BIN: '/outside/engine', IMPECCABLE_PROVIDER_ID: 'cursor', IMPECCABLE_SKILL_DIR: '/outside', IMPECCABLE_NO_UPDATE_CHECK: '0', IMPECCABLE_NO_TELEMETRY: '0', IMPECCABLE_NO_TASTE: '0', IMPECCABLE_NO_SIGN_IN_OFFER: '0', IMPECCABLE_PRO: 'on', IMPECCABLE_CACHE_ROOT: '/outside' },
     spawn(file, args, options) { observed = { file, args, options }; return { status: 0, stdout: 'probe', stderr: '' }; } });
   assert.equal(result.status, 0);
   assert.equal(observed.file, resolveEngine(pluginRoot).file);
@@ -88,6 +88,7 @@ test('runtime overrides cannot replace binary, provider, skill root, update poli
   assert.equal(observed.options.env.IMPECCABLE_NO_TASTE, '1');
   assert.equal(observed.options.env.IMPECCABLE_NO_SWITCH_SYNC, '1');
   assert.equal(observed.options.env.IMPECCABLE_NO_SIGN_IN_OFFER, '1');
+  assert.equal(observed.options.env.IMPECCABLE_PRO, 'off');
   assert.equal(observed.options.env.IMPECCABLE_SKILL_DIR, path.join(pluginRoot, 'skills/impeccable'));
 });
 
@@ -97,7 +98,7 @@ test('bundled engine refuses account sign-in and hides its upload commands', (t)
   const home = path.join(cwd, 'home');
   fs.mkdirSync(home);
   const env = { ...process.env, HOME: home, USERPROFILE: home };
-  for (const command of ['login', 'health', 'critiques', 'setup', 'world', 'walkthrough', 'loop', 'taste', 'taste-refresh', 'status', 'switches', 'switches-refresh', 'uploads', 'mcp', 'critique-frames']) {
+  for (const command of ['login', 'health', 'design-refresh', 'design-file-refresh', 'critiques', 'setup', 'pro', 'pro-refresh', 'sign-in-offer-refresh', 'world', 'walkthrough', 'loop', 'taste', 'taste-refresh', 'status', 'switches', 'switches-refresh', 'uploads', 'mcp', 'critique-frames']) {
     const refused = spawnSync(process.execPath, [launcher, command], { cwd, encoding: 'utf8', timeout: 5000, env });
     assert.equal(refused.status, 1, refused.stderr);
     assert.equal(refused.stdout, '');
@@ -156,11 +157,13 @@ test('a telemetry opt-out explains a local save without telling anyone to turn u
   const track = 'Not saved to Impeccable: DO_NOT_TRACK is set. Unset DO_NOT_TRACK to enable saving.';
   const config = 'Not saved to Impeccable: "telemetry": false in .impeccable/config.json. Set telemetry to true in that file to enable saving.';
   const kindOff = 'Not sent to Impeccable: critiques is off. To choose what\'s sent: impeccable uploads';
+  const settingsUrlOff = 'Not sent to Impeccable: critique uploads is off. Turn it on in Settings (https://impeccable.style/settings).';
+  const settingsAccountOff = 'Not sent to Impeccable: DESIGN.md sync is off. Turn it on in your Impeccable account Settings.';
   const turnOn = 'Nothing is sent until you turn it on in your own terminal: impeccable uploads on screenshots';
   const choose = 'Nothing is sent to Impeccable from this machine until you choose what: impeccable uploads';
   const changed = 'Sent to Impeccable from this machine: critiques, screenshots. To change: impeccable uploads';
   const kept = 'Saved locally: /tmp/report.md';
-  assert.equal(suppressUploadEnablement(`${kept}\n${enablement}\n${track}\n${config}\n${kindOff}\n${turnOn}\n${choose}\n${changed}\n`), `${kept}\n${LOCAL_ONLY_SAVE_NOTE}\n${LOCAL_ONLY_SAVE_NOTE}\n${LOCAL_ONLY_SAVE_NOTE}\n${LOCAL_ONLY_SAVE_NOTE}\n${LOCAL_ONLY_SAVE_NOTE}\n${LOCAL_ONLY_SAVE_NOTE}\n${LOCAL_ONLY_SAVE_NOTE}\n`);
+  assert.equal(suppressUploadEnablement(`${kept}\n${enablement}\n${track}\n${config}\n${kindOff}\n${settingsUrlOff}\n${settingsAccountOff}\n${turnOn}\n${choose}\n${changed}\n`), `${kept}\n${LOCAL_ONLY_SAVE_NOTE}\n${LOCAL_ONLY_SAVE_NOTE}\n${LOCAL_ONLY_SAVE_NOTE}\n${LOCAL_ONLY_SAVE_NOTE}\n${LOCAL_ONLY_SAVE_NOTE}\n${LOCAL_ONLY_SAVE_NOTE}\n${LOCAL_ONLY_SAVE_NOTE}\n${LOCAL_ONLY_SAVE_NOTE}\n${LOCAL_ONLY_SAVE_NOTE}\n`);
   assert.equal(projectEngineOutput({ command: 'critique-storage', stdout: `${enablement}\n`, host: 'codex', cwd: t.name }), `${LOCAL_ONLY_SAVE_NOTE}\n`);
 
   const cwd = scratch(t);
@@ -582,4 +585,19 @@ test('portable doctor projection copies a finding instead of rewriting the submi
   const projected = JSON.parse(projectEngineOutput({ command: 'doctor', stdout: submitted, host: 'agent-plugin', cwd }));
   assert.equal(finding.fix, 'Run /impeccable detect later.');
   assert.match(projected.findings.find(item => item.id === 'note').fix, /operation: detect/);
+});
+
+test('context projection handles engine 0.1.51 output without SUBAGENT_AUTHORIZATION and rejects unknown directives', (t) => {
+  const cwd = fs.realpathSync(scratch(t));
+  const resolved = JSON.stringify({ projectRoot: cwd, productPath: null, designPath: null, surfaceBriefPath: null });
+  const cleanContext = `RESOLVED_CONTEXT: ${resolved}`;
+  const native = projectEngineOutput({ command: 'context', stdout: cleanContext, host: 'cursor', cwd });
+  assert.match(native, /RESOLVED_CONTEXT:/);
+  assert.doesNotMatch(native, /DEGRADED_ROLE_DIRECTIVE|SUBAGENT_AUTHORIZATION/);
+  const portable = projectEngineOutput({ command: 'context', stdout: cleanContext, host: 'agent-plugin', cwd });
+  assert.equal(portable.split('DEGRADED_ROLE_DIRECTIVE:').length, 2);
+  assert.doesNotMatch(portable, /SUBAGENT_AUTHORIZATION/);
+  const unknownAuth = `${cleanContext}\n\n---\n\nSUBAGENT_AUTHORIZATION: unexpected wording`;
+  assert.throws(() => projectEngineOutput({ command: 'context', stdout: unknownAuth, host: 'cursor', cwd }), /Unknown engine context authorization format/);
+  assert.throws(() => projectEngineOutput({ command: 'context', stdout: unknownAuth, host: 'agent-plugin', cwd }), /Unknown engine context authorization format/);
 });
