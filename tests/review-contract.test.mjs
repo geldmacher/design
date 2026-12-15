@@ -9,6 +9,17 @@ const designSkill = readFileSync(join(root, 'skills', 'design', 'SKILL.md'), 'ut
 const review = readFileSync(join(root, 'skills', 'design', 'references', 'change-review.md'), 'utf8');
 const moduleDocument = JSON.parse(readFileSync(join(root, 'modules', 'design-core.json'), 'utf8'));
 
+test('Design and change review distinguish app readiness from target-specific context', () => {
+  const readiness = readFileSync(join(root, 'skills/design/references/readiness.md'), 'utf8');
+  assert.match(designSkill, /including review and detect.*references\/readiness\.md/);
+  assert.match(readiness, /reuse (?:the )?diagnosis.*same app/i);
+  assert.match(readiness, /context --target <path>.*file or route.*same app/i);
+  assert.match(readiness, /same app and target.*unchanged.*hook-only/i);
+  assert.match(readiness, /discard.*previous surface brief/i);
+  assert.match(review, /each affected surface.*readiness\.md.*same app and target/i);
+  assert.match(review, /context --target "<path>"/);
+});
+
 test('review binds every domain to bundled criteria without entering their workflows', () => {
   const references = [...review.matchAll(/\]\((\.\.\/\.\.\/impeccable\/reference\/[^)]+)\)/g)];
   const required = ['audit.md#1-accessibility-a11y', 'animate.md#accessibility-and-control',

@@ -33,6 +33,21 @@ test('the actual skill loads a current index with every leading command and the 
   assert.doesNotMatch(skill, /specificity|combinableWith|routeRequest/);
 });
 
+test('the common Design context stays at least 20% below v0.32.1 and links both CLI checks', () => {
+  const sources = ['SKILL.md', 'references/capabilities.md', 'references/readiness.md'].map(file =>
+    readFileSync(new URL('../skills/design/' + file, import.meta.url), 'utf8').replace(/\r\n/g, '\n'));
+  const bytes = sources.reduce((sum, source) => sum + Buffer.byteLength(source), 0);
+  assert.ok(bytes <= 16607 * 0.8, `Common Design context grew to ${bytes} bytes`);
+  const [skill, , readiness] = sources;
+  const finish = readFileSync(new URL('../skills/design/references/web-finish.md', import.meta.url), 'utf8');
+  assert.match(skill, /references\/web-finish\.md/);
+  assert.ok(bytes + Buffer.byteLength(finish) <= 16607 * 0.8, 'Finish review also stays within the budget');
+  assert.match(skill, /references\/readiness\.md/);
+  assert.match(readiness, /design-cli\.mjs" --host <host> diagnose --compact --json/);
+  assert.match(finish, /design-cli\.mjs" --host <host> check-captures --json/);
+  assert.match(skill, /before handoff or inline review and after each recapture/);
+});
+
 test('semantic operation descriptions track registry updates and reject missing or stale entries', () => {
   const changed = structuredClone(modules);
   const capability = changed.find(module => module.id === 'design-core').capabilities.find(entry => entry.id === 'stakeholder-questionnaire');
