@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.34.0
+
 - Update bundled Impeccable to skill 4.13.16 and native engine 0.1.51. The skill release pins engine 0.1.51; prerelease `skill-v4.13.17` (beta), prereleases `4.13.9` through `4.13.15`, and newer `engine-v0.1.52` are not substituted. Detector updates include purple-gradient hex parity in `ai-color-palette`, positive letter-spacing checks on Arabic script, footer-heading exclusion in `flat-type-hierarchy`, browser UA heading font sizes, static HTML CSS Nesting resolution, and nearest `.impeccable/config.json` resolution per scanned file, alongside cleaner `context` output (without `SUBAGENT_AUTHORIZATION`), scoped and padded-band `measure align` fixes, plan-review status clarity, Vue component live preview, and `projectRoot`-confined manual edits. Every bundled engine run sets `IMPECCABLE_PRO=off` alongside `IMPECCABLE_NO_TELEMETRY=1`, `IMPECCABLE_NO_TASTE=1`, `IMPECCABLE_NO_SWITCH_SYNC=1`, and `IMPECCABLE_NO_SIGN_IN_OFFER=1`, keeping execution strictly on the verified in-package open engine. Loop 0.3.0, `/Applications` discovery, interactive Studio rounds inside `impeccable mcp`, Pro dispatch, account-served `DESIGN.md` refresh, `hooks trust`, and the upstream `IMPECCABLE_BIN` launcher recursion guard are not exposed. Design keeps its Grok Build pre-write denial hook (host key `cursor`) and its Codex Node adapter.
 - Keep diagnostics from modifying standalone engine installations or probing other binaries on `PATH`. For named designs, use local references and preserve existing project files.
 
