@@ -39,6 +39,7 @@ export const transformations = Object.freeze([
   "inline-design-document-format",
   "evidence-based-usability-guidance",
   "local-report-without-sign-in",
+  "local-world-selection",
 ]);
 
 export const agentNames = Object.freeze([
@@ -217,7 +218,7 @@ export function transformSkillFile(relativePath, original, version) {
     "`.impeccable/config.local.json` overrides shared values. Hook administration never writes host manifests or records standalone installation consent. `hook.enabled` must be explicitly true; malformed configuration produces a visible diagnostic and skips enforcement. The plugin does not honor `IMPECCABLE_HOOK_DISABLED`."
   ],
   [
-    "On Claude Code, Codex, Grok Build TUI (scan `end_turn` only; skip `reason: \"shutdown\"`), and Hermes Agent (`pre_verify`), the Stop pass runs automatically; Grok Build and GitHub Copilot run the full detector per edit because their stop events do not return model context.",
+    "On Claude Code, Codex, and Hermes Agent (`pre_verify`), the Stop pass runs automatically; Grok Build and GitHub Copilot run the full detector per edit because their stop events do not return model context.",
     "Geldmacher Design provides Grok Build (formerly Cursor) pre-write and Codex post-write/Stop adapters registered by the plugin. Grok Build (formerly Cursor) uses `preToolUse` to block bad proposed writes before they land and stays silent when it allows a clean write. Codex runs the Stop deep pass over touched UI files. Project-local Impeccable installations and hook manifests are conflicts to diagnose. Agent Plugins v1 has no native hook integration."
   ],
   [
@@ -294,6 +295,14 @@ export function transformSkillFile(relativePath, original, version) {
       throw new Error("Upstream structure drift: init sign-in nudge returned");
     }
     operations.push("local-report-without-sign-in");
+  }
+  if (relativePath === "reference/new-work.md") {
+    text = mustReplace(text, "a catalog `world:` (from `impeccable world <id>`)", "a catalog `world:`", "seeded world source");
+    text = mustReplace(text,
+      "- **World named in the request:** unless DESIGN.md names it, first run `.cursor/skills/impeccable/scripts/impeccable world <id>` (stop on failure; never rerun `context`; while shaping, only read `--print`). If it writes nothing, ask, then replace DESIGN.md and `.impeccable/design.json` with `--print`'s `design_md` and `sidecar`. Then step 2 and `concept-seed --scope surface`.",
+      "- **World named in the request:** Use a matching local `world:` in DESIGN.md as above. Otherwise use the user's description or supplied references. If only the name is available, explain that catalog downloads are unavailable and ask for a local reference or the defining traits. Preserve DESIGN.md and `.impeccable/design.json` during selection. Continue with steps 2 and 3.",
+      "named world selection");
+    operations.push("local-world-selection");
   }
   if (relativePath === "reference/generate.md") {
     text = mustReplace(text,
@@ -405,7 +414,10 @@ export function buildVendorProjection({ source, gitSource = source, requireHead 
   assertEqual(git(gitRoot, ["rev-parse", pin.tag]), pin.tagObject, "tag object");
   assertEqual(git(gitRoot, ["rev-parse", `${pin.tag}^{commit}`]), pin.commit, "commit");
   if (requireHead) assertEqual(git(gitRoot, ["rev-parse", "HEAD"]), pin.commit, "checked-out commit");
-  assertEqual(git(gitRoot, ["cat-file", "-t", pin.tag]), "tag", "annotated tag type");
+  const tagType = git(gitRoot, ["cat-file", "-t", pin.tag]);
+  if (tagType !== "tag" && tagType !== "commit") throw new Error(`Unsupported Git tag object type for ${pin.tag}: ${tagType}`);
+  if (tagType === "commit") assertEqual(pin.tagObject, pin.commit, "lightweight tag object");
+  if (tagType === "tag" && pin.tagObject === pin.commit) throw new Error(`Annotated tag ${pin.tag} must not share its commit SHA.`);
 
   const sourceSkill = join(sourceRoot, ".cursor", "skills", "impeccable");
   const sourceAgents = join(sourceRoot, ".cursor", "agents");
@@ -916,9 +928,11 @@ export async function prepareCandidate({ root = pluginRoot, tag, fromWorkingTree
     commandOutput(execFileSync, "git", ["-C", repository, "remote", "add", "origin", approved.repository]);
     commandOutput(execFileSync, "git", ["-C", repository, "fetch", "--quiet", "--depth=1", "origin", `refs/tags/${tag}:refs/tags/${tag}`]);
     const tagType = git(repository, ["cat-file", "-t", tag]);
-    if (tagType !== "tag") throw new Error(`Target ${tag} is not an annotated tag.`);
+    if (tagType !== "tag" && tagType !== "commit") throw new Error(`Target ${tag} must be an annotated or lightweight commit tag.`);
     const tagObject = git(repository, ["rev-parse", tag]);
     const commit = git(repository, ["rev-parse", `${tag}^{commit}`]);
+    if (tagType === "commit") assertEqual(tagObject, commit, "lightweight tag object");
+    if (tagType === "tag" && tagObject === commit) throw new Error(`Annotated tag ${tag} must not share its commit SHA.`);
     materializeGitSource(repository, commit, source);
     const archiveResponse = await fetchImpl(asset.browser_download_url, { headers: { "User-Agent": headers["User-Agent"] } });
     if (!archiveResponse?.ok) throw new Error(`Release archive download failed with status ${archiveResponse?.status || "unknown"}.`);

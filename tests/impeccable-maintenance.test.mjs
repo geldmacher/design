@@ -89,7 +89,16 @@ test("guidance transformations reproduce locked files and reject upstream anchor
   const workspace = mkdtempSync(join(tmpdir(), "design-guidance-transform-"));
   const lock = JSON.parse(readFileSync(new URL("../upstream/impeccable.lock.json", import.meta.url), "utf8"));
   const version = readPin().version;
-  const paths = ["reference/document.md", "reference/critique.md", "reference/critique-rubric.md", "reference/hooks.md", "reference/doctor.md", "reference/generate.md"];
+  const anchors = {
+    "reference/document.md": "official DESIGN.md format spec",
+    "reference/critique.md": "**Nielsen heuristics:**",
+    "reference/critique-rubric.md": "#### The Working Memory Rule",
+    "reference/hooks.md": "Supported harnesses and manifests:",
+    "reference/doctor.md": "- **`auto`**",
+    "reference/generate.md": "**No browser tool** (Codex, others):",
+    "reference/new-work.md": "**World named in the request:**",
+  };
+  const paths = Object.keys(anchors);
   try {
     mkdirSync(join(workspace, "skills/impeccable/reference"), { recursive: true });
     for (const path of paths) cpSync(new URL(`../skills/impeccable/${path}`, import.meta.url), join(workspace, "skills/impeccable", path));
@@ -105,7 +114,7 @@ test("guidance transformations reproduce locked files and reject upstream anchor
       assert.equal(first.text, readFileSync(new URL(`../skills/impeccable/${path}`, import.meta.url), "utf8"));
       assert.deepEqual(first.operations, entry.transformations);
       assert.deepEqual(transformSkillFile(path, original, version), first);
-      const anchor = { "reference/document.md": "official DESIGN.md format spec", "reference/critique.md": "**Nielsen heuristics:**", "reference/critique-rubric.md": "#### The Working Memory Rule", "reference/hooks.md": "Supported harnesses and manifests:", "reference/doctor.md": "- **`auto`**", "reference/generate.md": "**No browser tool** (Codex, others):" }[path];
+      const anchor = anchors[path];
       assert.ok(original.includes(anchor));
       assert.throws(() => transformSkillFile(path, original.replace(anchor, "Changed upstream section"), version), /Upstream structure drift/);
       if (path === "reference/doctor.md") {
@@ -711,6 +720,31 @@ test("annotated tag identity mismatch aborts candidate preparation", (t) => {
   const fixture = candidateFixture(t);
   const wrongPin = { ...fixture.candidatePin, tagObject: "f".repeat(40) };
   assert.throws(() => createCandidateFromInputs({ root: fixture.repository, source: fixture.source, archive: fixture.archive, pin: wrongPin }), /tag object mismatch/);
+});
+
+test("lightweight commit tags are accepted with exact SHA binding while non-commit tags are rejected", (t) => {
+  const fixture = candidateFixture(t);
+  execFileSync("git", ["-C", fixture.source, "tag", "-f", fixture.tag, fixture.commit]);
+  const lightweightPin = { ...fixture.candidatePin, tagObject: fixture.commit };
+  const candidate = createCandidateFromInputs({
+    root: fixture.repository,
+    source: fixture.source,
+    archive: fixture.archive,
+    pin: lightweightPin,
+    engineDirectory: repositoryRoot,
+    createdAt: fixedTime,
+  });
+  const manifest = JSON.parse(readFileSync(join(candidate.path, "candidate.json"), "utf8"));
+  assert.equal(manifest.identity.upstream.tagObject, fixture.commit);
+  assert.equal(manifest.identity.upstream.commit, fixture.commit);
+
+  const tree = execFileSync("git", ["-C", fixture.source, "rev-parse", "HEAD^{tree}"], { encoding: "utf8" }).trim();
+  execFileSync("git", ["-C", fixture.source, "tag", "-f", fixture.tag, tree]);
+  const treePin = { ...fixture.candidatePin, tagObject: tree };
+  assert.throws(
+    () => createCandidateFromInputs({ root: fixture.repository, source: fixture.source, archive: fixture.archive, pin: treePin, engineDirectory: repositoryRoot }),
+    /rev-parse|Unsupported Git tag object type|commit/,
+  );
 });
 
 test("issue reconciliation writes only one marked issue for update-available", async () => {
