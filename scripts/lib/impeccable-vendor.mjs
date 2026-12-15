@@ -39,6 +39,7 @@ export const transformations = Object.freeze([
   "inline-design-document-format",
   "evidence-based-usability-guidance",
   "local-report-without-sign-in",
+  "local-world-selection",
 ]);
 
 export const agentNames = Object.freeze([
@@ -294,6 +295,14 @@ export function transformSkillFile(relativePath, original, version) {
       throw new Error("Upstream structure drift: init sign-in nudge returned");
     }
     operations.push("local-report-without-sign-in");
+  }
+  if (relativePath === "reference/new-work.md") {
+    text = mustReplace(text, "a catalog `world:` (from `impeccable world <id>`)", "a catalog `world:`", "seeded world source");
+    text = mustReplace(text,
+      "- **World named in the request:** unless DESIGN.md names it, first run `.cursor/skills/impeccable/scripts/impeccable world <id>` (stop on failure; never rerun `context`; while shaping, only read `--print`). If it writes nothing, ask, then replace DESIGN.md and `.impeccable/design.json` with `--print`'s `design_md` and `sidecar`. Then step 2 and `concept-seed --scope surface`.",
+      "- **World named in the request:** Use a matching local `world:` in DESIGN.md as above. Otherwise use the user's description or supplied references. If only the name is available, explain that catalog downloads are unavailable and ask for a local reference or the defining traits. Preserve DESIGN.md and `.impeccable/design.json` during selection. Continue with steps 2 and 3.",
+      "named world selection");
+    operations.push("local-world-selection");
   }
   if (relativePath === "reference/generate.md") {
     text = mustReplace(text,

@@ -89,7 +89,16 @@ test("guidance transformations reproduce locked files and reject upstream anchor
   const workspace = mkdtempSync(join(tmpdir(), "design-guidance-transform-"));
   const lock = JSON.parse(readFileSync(new URL("../upstream/impeccable.lock.json", import.meta.url), "utf8"));
   const version = readPin().version;
-  const paths = ["reference/document.md", "reference/critique.md", "reference/critique-rubric.md", "reference/hooks.md", "reference/doctor.md", "reference/generate.md"];
+  const anchors = {
+    "reference/document.md": "official DESIGN.md format spec",
+    "reference/critique.md": "**Nielsen heuristics:**",
+    "reference/critique-rubric.md": "#### The Working Memory Rule",
+    "reference/hooks.md": "Supported harnesses and manifests:",
+    "reference/doctor.md": "- **`auto`**",
+    "reference/generate.md": "**No browser tool** (Codex, others):",
+    "reference/new-work.md": "**World named in the request:**",
+  };
+  const paths = Object.keys(anchors);
   try {
     mkdirSync(join(workspace, "skills/impeccable/reference"), { recursive: true });
     for (const path of paths) cpSync(new URL(`../skills/impeccable/${path}`, import.meta.url), join(workspace, "skills/impeccable", path));
@@ -105,7 +114,7 @@ test("guidance transformations reproduce locked files and reject upstream anchor
       assert.equal(first.text, readFileSync(new URL(`../skills/impeccable/${path}`, import.meta.url), "utf8"));
       assert.deepEqual(first.operations, entry.transformations);
       assert.deepEqual(transformSkillFile(path, original, version), first);
-      const anchor = { "reference/document.md": "official DESIGN.md format spec", "reference/critique.md": "**Nielsen heuristics:**", "reference/critique-rubric.md": "#### The Working Memory Rule", "reference/hooks.md": "Supported harnesses and manifests:", "reference/doctor.md": "- **`auto`**", "reference/generate.md": "**No browser tool** (Codex, others):" }[path];
+      const anchor = anchors[path];
       assert.ok(original.includes(anchor));
       assert.throws(() => transformSkillFile(path, original.replace(anchor, "Changed upstream section"), version), /Upstream structure drift/);
       if (path === "reference/doctor.md") {

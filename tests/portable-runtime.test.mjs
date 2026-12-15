@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
+import { screenshot } from './fixtures/captures.mjs';
 import { hashPath } from "../scripts/lib/impeccable-vendor.mjs";
 import { resolveEngine } from '../src/impeccable-engine.mjs';
 import {
@@ -127,7 +128,11 @@ test("built targets run self-contained lifecycle and hook simulations", (t) => {
     rmSync(join(project, '-'));
   }
 
-  for (const host of ["cursor", "codex", "agent-plugin"]) {
+  const app = join(fixtureRoot, 'web app');
+  const review = join(app, '.impeccable', 'review');
+  mkdirSync(review, { recursive: true });
+  writeFileSync(join(review, 'desktop.png'), screenshot(1440, 40));
+  for (const host of ["cursor", "codex", "agent-plugin", "opencode"]) {
     const target = targets[host].path;
     const impeccableModule = JSON.parse(readFileSync(join(target, "modules", "impeccable.json"), "utf8"));
     assert.equal(existsSync(join(target, "upstream")), false);
@@ -135,7 +140,23 @@ test("built targets run self-contained lifecycle and hook simulations", (t) => {
     const status = runJson(cli, ["--host", host, "status", "--json"], { cwd: project, env: envFor({ IMPECCABLE_HOST: host }) });
     assert.equal(status.plugin.version, JSON.parse(readFileSync(new URL("../package.json", import.meta.url))).version);
     assert.equal(status.upstream.archiveSha256, impeccableModule.source.archiveSha256);
-    assert.equal(status.hook.mode, host === "agent-plugin" ? "none" : host === "cursor" ? "pre-write" : "post-write-stop");
+    assert.equal(status.hook.mode, ['agent-plugin', 'opencode'].includes(host) ? 'none' : host === 'cursor' ? 'pre-write' : 'post-write-stop');
+    const skill = join(target, 'skills', 'design');
+    assert.match(readFileSync(join(skill, 'SKILL.md'), 'utf8'), /references\/web-finish\.md/);
+    assert.match(readFileSync(join(skill, 'references', 'web-finish.md'), 'utf8'), /check-captures --json/);
+    assert.match(readFileSync(join(skill, 'references', 'readiness.md'), 'utf8'), /diagnose --compact --json/);
+    const captureArgs = ['--host', host, 'check-captures', '--json'];
+    const options = { cwd: app, env: envFor() };
+    writeFileSync(join(review, 'mobile.png'), 'broken');
+    const failed = run(cli, captureArgs, options);
+    assert.equal(failed.status, 2, failed.stderr);
+    assert.equal(JSON.parse(failed.stdout).status, 'recapture');
+    writeFileSync(join(review, 'mobile.png'), screenshot(390, 350));
+    const baseline = [hashPath(app), hashPath(home)];
+    const checked = runJson(cli, captureArgs, options);
+    assert.equal(checked.status, 'ready-for-review');
+    assert.deepEqual(checked.captures.map(item => item.width), [1440, 390]);
+    assert.deepEqual([hashPath(app), hashPath(home)], baseline);
     const preview = runJson(cli, ["--host", host, "setup", "--json"], { cwd: project, env: envFor({ IMPECCABLE_HOST: host }) });
     assert.equal(preview.applied, false);
     assert.equal(status.readiness.state, 'attention');
@@ -150,17 +171,21 @@ test("built targets run self-contained lifecycle and hook simulations", (t) => {
       assert.equal(unavailable.readiness.continueWork, true);
       assert.equal(unavailable.readiness.context.product.state, 'unverified');
       assert.ok(unavailable.findings.some(finding => finding.id === 'context-diagnosis-unavailable'));
+      const compact = runJson(cli, ['--host', host, 'diagnose', '--compact', '--json'], { cwd: project, env: envFor() });
+      assert.deepEqual(compact, { host, hook: unavailable.hook, readiness: unavailable.readiness });
       const refused = runJson(cli, ['--host', host, 'setup', '--apply', '--json'], { cwd: project, env: envFor() });
       assert.equal(refused.blocked, true);
       assert.deepEqual([hashPath(project), hashPath(home)], failureBaseline);
     } finally { renameSync(`${enginePath}.unavailable`, enginePath); }
     const beforeDiagnosis = hashPath(project);
     const diagnosis = runJson(cli, ["--host", host, "diagnose", "--json"], { cwd: project, env: envFor({ IMPECCABLE_HOST: host }) });
+    const compact = runJson(cli, ['--host', host, 'diagnose', '--compact', '--json'], { cwd: project, env: envFor() });
+    assert.deepEqual(compact, { host, hook: diagnosis.hook, readiness: diagnosis.readiness });
     assert.equal(diagnosis.upstream.skillVersion, impeccableModule.version);
     assert.ok(Array.isArray(diagnosis.findings));
     assert.equal(Object.hasOwn(diagnosis, 'repairable'), false);
     assert.equal(Object.hasOwn(diagnosis, 'apply'), false);
-    for (const args of [['--apply'], ['--unsupported'], ['extra'], [''], ['--', 'extra'], ['--']]) {
+    for (const args of [['--apply'], ['--compact', '--apply'], ['--unsupported'], ['extra'], [''], ['--', 'extra'], ['--']]) {
       const invalid = run(cli, ['--host', host, 'diagnose', ...args], { cwd: project, env: envFor({ IMPECCABLE_HOST: host }) });
       assert.equal(invalid.status, 1, invalid.stderr);
       assert.equal(invalid.stdout, '');

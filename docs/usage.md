@@ -302,13 +302,31 @@ Use `$design setup` to prepare a project for design work. It reads status, then 
 
 ### Readiness before interface work
 
-Before planning, implementing or evaluating an interface, Design reads the same project assessment used by `status`, `diagnose`, guided setup, and the check preview. This applies to explicit commands such as `polish` or `critique`, automatically chosen operations, and Design `review` or `detect`. It runs once per commissioned operation, not between every edit. Questionnaire uses available context without needing setup.
+Before planning, implementing or evaluating an interface, Design reads the same project assessment used by `status`, `diagnose`, guided setup, and the check preview. This applies to explicit commands such as `polish` or `critique`, automatically chosen operations, and Design `review` or `detect`. Design reuses the result in the current task until the app, canonical context, configuration or integration changes. Switching files or routes in the same app refreshes the surface brief while keeping that assessment. Questionnaire uses available context without needing setup.
 
 A healthy state stays quiet. Missing context, configuration conflicts and proposed migrations are reported briefly, then the requested work continues where feasible. Identical findings are not repeated within the task; changed state is read again. Optional hooks can be deliberately disabled or unavailable without making setup incomplete. Unavailable diagnostics remain unverified, never a positive setup result.
 
 The engine resolves app-local and inherited `PRODUCT.md`/`DESIGN.md`. For a monorepo, identify the app or source path; if several apps remain possible, Design asks which one you mean. The CLI accepts `--target <path>` for `status`, `diagnose`, `setup`, and `checks`, and `--target .` for an explicitly repository-wide scope. Unverified or ambiguous scope prevents guided setup writes and check writes while otherwise feasible UI work may continue.
 
 No readiness check activates hooks, creates context, repairs configuration or migrates files. Those changes need a separate preview and confirmation. Declining setup does not cancel an accompanying UI task. A confirmed change is followed by a readback of the effective state, including local overrides. Configuration still does not prove fresh editor activation.
+
+For routine preflight, the bundled Design CLI runs `diagnose --compact --json`. Its single-line response preserves `host`, the effective `hook` and all of `readiness`, including findings and proposed actions. Explicit `diagnose --json` still reports full integration and version details.
+
+### Check web screenshots before finish review
+
+When a Design workflow already calls for a web finish review, the assistant checks the required PNG files immediately before review and again after recapture. This read-only CLI step works independently of hooks. It never starts a browser or enables checks. It is an instruction to the assistant, with no automatic host enforcement. A direct Impeccable invocation bypasses the Design router.
+
+For example, from the resolved app with `DESIGN_SKILL_ROOT` pointing to the installed Design skill directory, a Codex session can check the standard pair or supply a complete replacement list.
+
+```sh
+node "$DESIGN_SKILL_ROOT/scripts/design-cli.mjs" --host codex check-captures --json
+node "$DESIGN_SKILL_ROOT/scripts/design-cli.mjs" --host codex check-captures --json -- \
+  "shots/desktop.png" "shots/mobile.png" "shots/user-1024.png"
+```
+
+By default Design reads `desktop.png` and `mobile.png` from `.impeccable/review/`. Explicit paths must point to distinct regular files inside the app. Supply desktop and mobile first, followed by every other required view. The check handles up to 32 still PNGs, each limited to 32 MiB on disk, 128 MiB of decompressed rows and 65,536 chunks.
+
+The JSON response lists the overall `status` and each entry in `captures` with its path, status and either pixel dimensions or a reason. Exit 0 (`ready-for-review`) means the technical checks passed. The reviewer still needs to confirm the intended viewport, screen content, freshness and visual quality. Exit 2 (`recapture`) identifies missing or damaged files to replace. Exit 1 (`unverified`) indicates an unsafe path, unsupported input, limit or other check failure. Resolve the diagnostic and check all views again before claiming visual approval. Ordinary edits can continue.
 
 ### Enable optional automatic checks
 

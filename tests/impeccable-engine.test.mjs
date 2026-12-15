@@ -76,6 +76,7 @@ test('runtime overrides cannot replace binary, provider, skill root, update poli
   let observed;
   const result = runBundledImpeccable({ pluginRoot, cwd, host: 'codex', command: 'engine-probe',
     env: { IMPECCABLE_BIN: '/outside/engine', IMPECCABLE_PROVIDER_ID: 'cursor', IMPECCABLE_SKILL_DIR: '/outside', IMPECCABLE_NO_UPDATE_CHECK: '0', IMPECCABLE_NO_TELEMETRY: '0', IMPECCABLE_NO_TASTE: '0', IMPECCABLE_NO_SIGN_IN_OFFER: '0', IMPECCABLE_PRO: 'on', IMPECCABLE_CACHE_ROOT: '/outside' },
+    extraEnv: { IMPECCABLE_NO_ENGINE_CONSOLIDATION: '', IMPECCABLE_NO_PATH_PROBE: '0' },
     spawn(file, args, options) { observed = { file, args, options }; return { status: 0, stdout: 'probe', stderr: '' }; } });
   assert.equal(result.status, 0);
   assert.equal(observed.file, resolveEngine(pluginRoot).file);
@@ -89,7 +90,64 @@ test('runtime overrides cannot replace binary, provider, skill root, update poli
   assert.equal(observed.options.env.IMPECCABLE_NO_SWITCH_SYNC, '1');
   assert.equal(observed.options.env.IMPECCABLE_NO_SIGN_IN_OFFER, '1');
   assert.equal(observed.options.env.IMPECCABLE_PRO, 'off');
+  assert.equal(observed.options.env.IMPECCABLE_NO_ENGINE_CONSOLIDATION, '1');
+  assert.equal(observed.options.env.IMPECCABLE_NO_PATH_PROBE, '1');
   assert.equal(observed.options.env.IMPECCABLE_SKILL_DIR, path.join(pluginRoot, 'skills/impeccable'));
+});
+
+test('status and diagnose leave the user home and standalone engines untouched outside CI', (t) => {
+  const root = scratch(t);
+  const cwd = path.join(root, 'app');
+  const home = path.join(root, 'home');
+  const bin = path.join(root, 'standalone');
+  fs.mkdirSync(cwd);
+  fs.mkdirSync(home);
+  fs.mkdirSync(bin);
+  if (process.platform !== 'win32') {
+    const executable = write(bin, 'impeccable', '#!/bin/sh\nprintf probe > "$0.called"\necho "impeccable-engine 0.1.42"\n');
+    fs.chmodSync(executable, 0o755);
+  }
+  const env = {
+    ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'),
+    IMPECCABLE_HOME: path.join(home, '.impeccable'), PATH: bin,
+    IMPECCABLE_UPDATE_CACHE: path.join(home, 'updates.json'),
+    IMPECCABLE_NO_ENGINE_CONSOLIDATION: '', IMPECCABLE_NO_PATH_PROBE: '0',
+  };
+  // GitHub Actions normally suppresses automatic engine consolidation on macOS.
+  delete env.CI;
+  const cli = path.join(pluginRoot, 'skills/design/scripts/design-cli.mjs');
+  for (const host of ['cursor', 'codex']) {
+    if (host === 'codex') write(home, '.impeccable/settings.json', '{}\n');
+    const before = inventory(root);
+    for (const args of [['status'], ['diagnose', '--compact']]) {
+      const child = spawnSync(process.execPath, [cli, '--host', host, ...args, '--json'],
+        { cwd, env, encoding: 'utf8', timeout: 10000 });
+      assert.equal(child.status, 0, child.stderr);
+      const { readiness } = JSON.parse(child.stdout);
+      assert.ok(readiness.findings.some(item => item.id === 'product-context-missing'));
+      assert.equal(readiness.findings.some(item => item.id === 'stale-path-binary'), false);
+      assert.deepEqual(inventory(root), before, `${host} ${args[0]} wrote files or probed another engine`);
+    }
+  }
+});
+
+test('named world commands preserve local design files even with --print', (t) => {
+  const cwd = scratch(t);
+  const home = path.join(cwd, 'home');
+  fs.mkdirSync(home);
+  write(cwd, 'DESIGN.md', '---\nworld: "existing"\n---\n# Local design\n');
+  write(cwd, '.impeccable/design.json', '{"seededFrom":"existing"}\n');
+  const before = inventory(cwd);
+  const launcher = path.join(pluginRoot, 'src/impeccable-launcher.mjs');
+  for (const args of [[], ['--print']]) {
+    const child = spawnSync(process.execPath, [launcher, 'world', 'different', ...args], {
+      cwd, env: { ...process.env, HOME: home, USERPROFILE: home }, encoding: 'utf8', timeout: 5000,
+    });
+    assert.equal(child.status, 1, child.stderr);
+    assert.equal(child.stderr, `${ACCOUNT_COMMAND_REFUSAL}\n`);
+    assert.equal(child.stdout, '');
+    assert.deepEqual(inventory(cwd), before);
+  }
 });
 
 test('bundled engine refuses account sign-in and hides its upload commands', (t) => {

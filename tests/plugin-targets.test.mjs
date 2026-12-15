@@ -76,6 +76,14 @@ test("deterministic target allowlists isolate the portable package and native ad
       assert.doesNotMatch(hooksGuide, /npx impeccable|remove the hook's entries from every provider manifest/);
       assert.match(hooksGuide, /preserve other settings and every host manifest/);
       assert.doesNotMatch(hooksGuide, /Gemini installs|\.gemini\/settings\.json|~\/\.claude\/settings\.json/);
+      const newWork = readFileSync(join(first[host].path, 'skills/impeccable/reference/new-work.md'), 'utf8');
+      const namedWorld = newWork.split('\n').find(line => line.includes('**World named in the request:**'));
+      assert.ok(namedWorld, host);
+      assert.match(namedWorld, /matching.*DESIGN\.md/i);
+      assert.match(namedWorld, /ask for a local reference or the defining traits/i);
+      assert.match(namedWorld, /preserve DESIGN\.md and .*\.impeccable\/design\.json/i);
+      assert.doesNotMatch(newWork, /impeccable world\b|operation: world\b/);
+      assert.doesNotMatch(namedWorld, /--print|stop on failure/);
       const generateGuide = readFileSync(join(first[host].path, 'skills/impeccable/reference/generate.md'), 'utf8');
       assert.match(generateGuide, /Browser tools available in this session/);
       assert.match(generateGuide, /No browser tool available in this session/);

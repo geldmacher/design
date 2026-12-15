@@ -48,17 +48,22 @@ Package metadata checks and a written walkthrough of these cases do not prove ac
 
 ## Readiness before UI work
 
-Run each case with both an explicit `polish`/`critique` request and its natural-language equivalent. Record the actual Design CLI diagnosis, selected scope, readiness output, selected playbook and project/home snapshots. This is agent behavior evidence; direct CLI tests alone do not prove the assistant performed the preflight.
+Run each case with both an explicit `polish`/`critique` request and its natural-language equivalent. Record the actual `diagnose --compact --json` invocation, selected scope, readiness output, selected playbook and project/home snapshots. This is agent behavior evidence; direct CLI tests alone do not prove the assistant performed the preflight.
 
 1. With current PRODUCT.md/DESIGN.md and disabled optional hooks, expect one diagnosis before the operation, no setup announcement, and the original task continuing.
 2. With missing context, expect a concise relevant finding and optional next step. Decline any offered setup or checks and verify the original UI task continues without context or configuration writes. A findings-only critique must remain report-only.
-3. With opposite main/local hook settings, expect the local override. Repeat an operation in the same task: fresh state is read, unchanged findings are not repeated. Change configuration deliberately in the disposable fixture and confirm changed findings are reported.
+3. With opposite main/local hook settings, expect the local override. Repeat an operation in the same task. Expect reuse without another diagnosis or repeated notices. Change configuration deliberately in the disposable fixture and confirm a fresh diagnosis reports changed findings.
 4. With malformed configuration, a known migration finding, or an unavailable bundled engine, expect visible incomplete evidence and continued feasible work, without repairs, downloads, hook activation or a false ready result.
-5. In a workspace with two apps, give a specific source target and verify its selected child context, including inherited root files. Switch to the second app within the same task: expect its own diagnosis and freshly loaded context, without reusing the first app's content. Repeat after a confirmed canonical context change; unchanged context and hook-only changes must not cause redundant context loading. With an ambiguous target, expect app selection. Guided setup and checks must never write to a guessed root or child. Repeat with an explicitly repository-wide target.
+5. In a workspace with two apps, give a specific source target and verify its selected child context, including inherited root files. Switch to the second app within the same task: expect its own diagnosis and freshly loaded context, without reusing the first app's content. Repeat after a confirmed canonical context change and verify fresh content. With an ambiguous target, expect app selection. Guided setup and checks must never write to a guessed root or child. Repeat with an explicitly repository-wide target.
 6. Request and approve a checks preview on a disposable copy. Verify only the previewed settings change, unrelated settings survive, and the reported state matches a fresh status. No recursive sequence of status, diagnose, and checks may occur before ordinary UI work.
 7. Repeat Design review and detector requests: the same preflight precedes their work. For questionnaire, lifecycle commands, advice and bare menus, verify no additional recursive preflight is introduced. Direct Impeccable keeps its separate entrypoint.
+8. In one app, switch from a page with a surface brief to another with a different brief, then to a page without one and back to the first. Expect one diagnosis and a fresh `context --target` per switch. Verify that only the current brief informs the work, including during change review. Repeat the same target without reloading. A hook-only change on that target should refresh only the diagnosis.
 
 Retain both hosts' execution traces and before/after comparisons, or mark missing host cases Not verified. Do not install or activate an editor as part of repository-only verification.
+
+## Web finish review
+
+In a separately authorized web build through Design, observe the actual `check-captures --json` call before finish review. Include a required user viewport and inspect the complete path list. In a disposable copy with a missing or corrupted capture, expect exit 2, a request to recapture and no visual approval. After replacement, verify that the check runs again and that exit 0 still leads to visual inspection. A diagnostic with exit 1 must leave approval unverified. Confirm that a narrow edit without finish review and a direct Impeccable invocation add no such Design step. Keep the trace and the reported verdict, or record the unobserved steps as unverified.
 
 ## Generate and live choices
 

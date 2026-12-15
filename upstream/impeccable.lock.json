@@ -34,10 +34,11 @@
       "recognize-plugin-hook",
       "inline-design-document-format",
       "evidence-based-usability-guidance",
-      "local-report-without-sign-in"
+      "local-report-without-sign-in",
+      "local-world-selection"
     ],
     "patch": "upstream/patches/impeccable-plugin.patch",
-    "patchSha256": "b26522eea9d9d3b20a23bfaa28b9b488e2be14e3d1da3aeab41b9ed1c3709d80",
+    "patchSha256": "40b9c5780a7a38f062273806743f3f73806673e485611d2ae07e064eb3814fdf",
     "files": [
       {
         "source": ".cursor/agents/impeccable-asset-producer.md",
@@ -379,8 +380,9 @@
         "source": ".cursor/skills/impeccable/reference/new-work.md",
         "destination": "skills/impeccable/reference/new-work.md",
         "sourceSha256": "8ea3ffbc56ed1dcba9d1a446e55773402f99078d6ab090becc3b71ef324ddd69",
-        "vendoredSha256": "dbafedb75be5ebaf1ed6fd990c95be7e23af4e031c5b9f3b3ee399891f6a6e14",
+        "vendoredSha256": "b4bd3d4d9947f8fcdd2f3cf45104a330513125e65b56d33a1c16f92dffb32422",
         "transformations": [
+          "local-world-selection",
           "portable-dual-host-script-paths"
         ]
       },

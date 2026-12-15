@@ -19,6 +19,10 @@ export function impeccableRuntimeEnvironment(host, pluginRoot, env = process.env
     IMPECCABLE_HOST: resolvedHost,
     GELDMACHER_DESIGN_PLUGIN_ROOT: pluginRoot,
     IMPECCABLE_NO_UPDATE_CHECK: '1',
+    // Even a read-only diagnosis can consolidate standalone macOS engines
+    // or probe and cache other installations found on PATH.
+    IMPECCABLE_NO_ENGINE_CONSOLIDATION: '1',
+    IMPECCABLE_NO_PATH_PROBE: '1',
     // Health counts, DESIGN.md, critique and audit bodies, setup status, the
     // folder name sent for a repository with no remote, critique screenshots,
     // and the foundations states attached to a scan upload after sign-in unless

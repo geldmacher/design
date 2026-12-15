@@ -23,7 +23,9 @@ function fixture(t) {
     const child = spawnSync(process.execPath, [cli, '--host', host, ...args, '--json'], { cwd: directory, encoding: 'utf8', timeout: 15000,
       env: { ...process.env, HOME: home, USERPROFILE: home, IMPECCABLE_UPDATE_CACHE: path.join(home, 'updates.json') } });
     assert.equal(child.status, 0, child.stderr);
-    return JSON.parse(child.stdout);
+    const result = JSON.parse(child.stdout);
+    if (args.includes('--compact')) assert.equal(child.stdout, JSON.stringify(result) + '\n');
+    return result;
   };
   return { root, cwd, home, write, run };
 }
@@ -33,6 +35,15 @@ function snapshot(root) {
 function canonical(f) {
   f.write('PRODUCT.md', '<!-- impeccable:product-schema 1 -->\n# Product\nAn editor.\n');
   f.write('DESIGN.md', '# Design\n## Colors\nText and background.\n## Typography\nSystem fonts.\n## Components\nButtons.\n');
+}
+
+function compareDiagnosis(f, host, ...args) {
+  const full = f.run(host, ['diagnose', ...args]);
+  const compact = f.run(host, ['diagnose', '--compact', ...args]);
+  assert.deepEqual(compact, { host, hook: full.hook, readiness: full.readiness });
+  assert.deepEqual(full.findings, compact.readiness.findings);
+  assert.ok(Buffer.byteLength(JSON.stringify(compact)) < Buffer.byteLength(JSON.stringify(full)));
+  return full;
 }
 
 for (const host of ['cursor', 'codex']) {
@@ -47,7 +58,7 @@ for (const host of ['cursor', 'codex']) {
     assert.match(absent.readiness.actions[0].reason, new RegExp(`${entry} init`));
     assert.match(absent.readiness.actions[1].reason, new RegExp(`${entry} document`));
     assert.match(absent.readiness.actions[1].reason, /no interface yet/);
-    assert.deepEqual(f.run(host, ['diagnose']).readiness, absent.readiness);
+    assert.deepEqual(compareDiagnosis(f, host).readiness, absent.readiness);
     assert.deepEqual(f.run(host, ['setup']).state.readiness, absent.readiness);
     assert.deepEqual(snapshot(f.root), before, 'read-only lifecycle changed project or home');
 
@@ -59,7 +70,7 @@ for (const host of ['cursor', 'codex']) {
     f.write('.impeccable/config.json', '{"detector":{"ignoreFiles":["legacy/**"]},"hook":{"enabled":true}}');
     f.write('.impeccable/config.local.json', '{"detector":{"ignoreFiles":["local/**"]},"hook":{"enabled":false}}');
     before = snapshot(f.root);
-    const disabled = f.run(host, ['diagnose']);
+    const disabled = compareDiagnosis(f, host);
     assert.equal(disabled.hook.enabled, false);
     assert.equal(disabled.hook.explicit, true);
     assert.equal(disabled.readiness.state, 'ready', JSON.stringify(disabled.findings));
@@ -77,7 +88,7 @@ for (const host of ['cursor', 'codex']) {
 
     f.write('.impeccable/config.local.json', '{broken');
     before = snapshot(f.root);
-    const malformed = f.run(host, ['diagnose']);
+    const malformed = compareDiagnosis(f, host);
     assert.equal(malformed.readiness.state, 'unverified');
     assert.equal(malformed.readiness.continueWork, true);
     assert.ok(malformed.findings.some(finding => finding.id === 'malformed-impeccable-config'));
@@ -85,6 +96,39 @@ for (const host of ['cursor', 'codex']) {
     assert.deepEqual(snapshot(f.root), before);
   });
 }
+
+test('one app diagnosis can serve targets with distinct or absent surface briefs', t => {
+  const f = fixture(t);
+  canonical(f);
+  fs.mkdirSync(path.join(f.cwd, '.git'));
+  const launcher = fileURLToPath(new URL('../src/impeccable-launcher.mjs', import.meta.url));
+  const invoke = (...args) => {
+    const child = spawnSync(process.execPath, [launcher, ...args], {
+      cwd: f.cwd, encoding: 'utf8', timeout: 10000,
+      env: { ...process.env, HOME: f.home, USERPROFILE: f.home, CODEX_HOME: f.home,
+        XDG_CONFIG_HOME: f.home, XDG_CACHE_HOME: f.home, IMPECCABLE_HOST: 'codex',
+        IMPECCABLE_NO_UPDATE_CHECK: '1', IMPECCABLE_UPDATE_CACHE: path.join(f.home, 'updates.json') },
+    });
+    assert.equal(child.status, 0, child.stderr || child.stdout);
+    return child.stdout;
+  };
+  for (const [page, brief] of [['Basket', 'Confirm quantities'], ['Returns', 'Choose a refund method']]) {
+    f.write(page + '.jsx', '<button>' + page + '</button>');
+    f.write(page + '.md', '# Surface\n' + brief + '\n');
+    invoke('surface-brief', 'write', page + '.jsx', page + '.md');
+  }
+  f.write('Help.jsx', '<main>Help</main>');
+  const before = snapshot(f.root);
+  const { readiness } = f.run('codex', ['diagnose', '--compact', '--target', 'Basket.jsx']);
+  assert.equal(readiness.scope.projectRoot, fs.realpathSync(f.cwd));
+  for (const target of ['Basket.jsx', 'Returns.jsx', 'Help.jsx', 'Basket.jsx']) {
+    const context = invoke('context', '--target', target);
+    assert.ok(context.includes('An editor.'), target);
+    assert.equal(context.includes('Confirm quantities'), target === 'Basket.jsx', target);
+    assert.equal(context.includes('Choose a refund method'), target === 'Returns.jsx', target);
+  }
+  assert.deepEqual(snapshot(f.root), before, 'reading surface context changed the project or home');
+});
 
 test('CLI readiness uses engine-selected app context and inheritance, and never applies ambiguous setup', t => {
   const f = fixture(t);
@@ -98,14 +142,14 @@ test('CLI readiness uses engine-selected app context and inheritance, and never 
     f.write(`apps/${name}/.impeccable/config.json`, '{"hook":{"enabled":false}}');
   }
   const before = snapshot(f.root);
-  const root = f.run('codex', ['diagnose']);
+  const root = compareDiagnosis(f, 'codex');
   assert.equal(root.readiness.scope.state, 'selection-required');
   assert.deepEqual(root.readiness.scope.candidates.map(app => app.path), ['apps/one', 'apps/two']);
   const ambiguous = f.run('codex', ['setup', '--apply']);
   assert.equal(ambiguous.blocked, true);
   assert.deepEqual(ambiguous.plan.writes, []);
   assert.equal(f.run('codex', ['diagnose', '--target', '.']).readiness.scope.state, 'resolved');
-  const targeted = f.run('codex', ['diagnose', '--target', 'apps/one/src/Card.jsx']);
+  const targeted = compareDiagnosis(f, 'codex', '--target', 'apps/one/src/Card.jsx');
   const child = f.run('codex', ['status'], path.join(f.cwd, 'apps/one'));
   assert.deepEqual(targeted.readiness, child.readiness);
   assert.equal(child.readiness.state, 'ready', JSON.stringify(child.readiness.findings));
