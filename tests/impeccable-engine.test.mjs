@@ -7,18 +7,23 @@ import os from 'node:os';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import {
+  DEFAULT_DOWNLOAD_TIMEOUT_MS,
   downloadAndInstallEngine,
   engineCachePath,
   engineCacheRelativePath,
   enginePlatformKey,
   enginePlatforms,
   ensureEngine,
+  inspectEngineCache,
   readEnginePin,
   resolveEngine,
   resolveEngineCacheRoot,
+  startBackgroundEngineDownload,
   validateEngine,
 } from '../src/impeccable-engine.mjs';
 import { runBundledImpeccable, impeccableRuntimeEnvironment } from '../src/impeccable-runtime.mjs';
+import { readProjectContext } from '../src/project-context.mjs';
+import { runDetectorScan } from '../src/detector-scan.mjs';
 import { ACCOUNT_COMMAND_REFUSAL, LOCAL_ONLY_SAVE_NOTE, projectEngineOutput, projectFindings, suppressUploadEnablement } from '../src/impeccable-plugin-commands.mjs';
 import { evaluatePluginHook } from '../hooks/impeccable-plugin-hook.mjs';
 import { evaluateCodexPluginHook } from '../hooks/impeccable-codex-hook.mjs';
@@ -339,6 +344,213 @@ test('on-demand download and cache fail closed on checksum, size, HTTP, offline,
   const symlinkRoot = path.join(scratch(t), 'link-cache');
   fs.symlinkSync(scratch(t), symlinkRoot, 'dir');
   assert.throws(() => resolveEngine(root, { cacheRoot: symlinkRoot, allowDownload: false }), /symlink/);
+});
+
+test('download timeout defaults to 60s independently of status, diagnose, and detect engine timeouts', async (t) => {
+  assert.equal(DEFAULT_DOWNLOAD_TIMEOUT_MS, 60_000);
+  const cwd = scratch(t);
+  write(cwd, 'index.html', '<main>Hello</main>\n');
+  const observed = [];
+
+  const captureRuntime = (options) => runBundledImpeccable({
+    ...options,
+    resolve(root, resolveOptions) {
+      observed.push({
+        command: options.command || options.scriptId,
+        engineTimeout: options.timeout,
+        downloadTimeoutMs: resolveOptions.downloadTimeoutMs,
+      });
+      return resolveEngine(root, { cacheRoot: sharedEngineCache, allowDownload: true, downloadTimeoutMs: resolveOptions.downloadTimeoutMs });
+    },
+    spawn() {
+      return {
+        status: 0,
+        stdout: options.scriptId === 'detect'
+          ? '[]'
+          : JSON.stringify({
+            projectRoot: fs.realpathSync(cwd),
+            repoRoot: fs.realpathSync(cwd),
+            productPath: null,
+            designPath: null,
+            workspaces: [],
+            findings: [],
+          }),
+        stderr: '',
+      };
+    },
+  });
+
+  const ctx = readProjectContext({ projectRoot: cwd, pluginRoot, host: 'codex', runtime: captureRuntime });
+  assert.equal(ctx.status, 'available');
+  const scan = runDetectorScan({ projectRoot: cwd, targets: ['index.html'], pluginRoot, host: 'codex', runtime: captureRuntime });
+  assert.equal(scan.exitCode, 0);
+  assert.equal(scan.envelope.status, 'no-findings');
+
+  assert.equal(observed.length, 2);
+  assert.equal(observed[0].command, 'doctor');
+  assert.equal(observed[0].engineTimeout, 10_000);
+  assert.equal(observed[0].downloadTimeoutMs, 60_000);
+  assert.equal(observed[1].command, 'detect');
+  assert.equal(observed[1].engineTimeout, 30_000);
+  assert.equal(observed[1].downloadTimeoutMs, 60_000);
+
+  // A throttled download slower than a tight engine execution timeout still succeeds on an empty cache.
+  const key = enginePlatformKey();
+  const payload = Buffer.alloc(16 * 1024, 0x61);
+  const { root, asset } = syntheticPluginWithAsset(t, key, payload);
+  const emptyCache = path.join(scratch(t), 'throttled-empty-cache');
+  const server = http.createServer((_req, res) => {
+    res.writeHead(200, { 'content-length': String(payload.length) });
+    res.write(payload.subarray(0, 4096));
+    setTimeout(() => res.write(payload.subarray(4096, 8192)), 120);
+    setTimeout(() => res.end(payload.subarray(8192)), 260);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const { port } = server.address();
+
+  const installed = await ensureEngine(root, {
+    cacheRoot: emptyCache,
+    timeoutMs: 5000,
+    fetchImpl: (url, init) => {
+      assert.equal(url, asset.url);
+      return fetch(`http://127.0.0.1:${port}/throttled`, init);
+    },
+  });
+  assert.equal(installed.downloaded, true);
+  assert.deepEqual(fs.readFileSync(installed.file), payload);
+});
+
+test('mid-download disconnect and unwritable cache report engine, URL or path, and remedy', async (t) => {
+  const key = enginePlatformKey();
+  const payload = Buffer.alloc(64 * 1024, 0x55);
+  const { root, customPin, asset } = syntheticPluginWithAsset(t, key, payload);
+
+  // Real socket drop mid-body (produces undici TypeError: terminated).
+  const dropServer = http.createServer((req, res) => {
+    res.writeHead(200, { 'content-length': String(payload.length) });
+    res.write(payload.subarray(0, 8192));
+    setTimeout(() => {
+      req.socket.destroy();
+    }, 20);
+  });
+  await new Promise((resolve) => dropServer.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => dropServer.close(resolve)));
+  const { port } = dropServer.address();
+
+  const disconnectCache = path.join(scratch(t), 'disconnect-cache');
+  await assert.rejects(
+    ensureEngine(root, {
+      cacheRoot: disconnectCache,
+      fetchImpl: (url, init) => {
+        assert.equal(url, asset.url);
+        return fetch(`http://127.0.0.1:${port}/drop`, init);
+      },
+    }),
+    (error) => {
+      assert.match(error.message, new RegExp(customPin.engine.tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+      assert.match(error.message, new RegExp(key));
+      assert.match(error.message, new RegExp(asset.url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+      assert.match(error.message, /interrupted|terminated|closed|premature|aborted/i);
+      assert.match(error.message, /GELDMACHER_DESIGN_ENGINE_CACHE_DIR/);
+      return true;
+    },
+  );
+  const disconnectDir = path.join(disconnectCache, customPin.engine.tag, key);
+  assert.deepEqual(fs.existsSync(disconnectDir) ? fs.readdirSync(disconnectDir) : [], []);
+
+  // Unwritable cache root: regular file blocking directory creation (cross-platform).
+  const blockerFile = write(scratch(t), 'cache-blocker', 'not-a-directory');
+  const blockedCache = path.join(blockerFile, 'impeccable-engine');
+  await assert.rejects(
+    ensureEngine(root, {
+      cacheRoot: blockedCache,
+      fetchImpl: async () => new Response(payload, { status: 200, headers: { 'content-length': String(payload.length) } }),
+    }),
+    (error) => {
+      assert.match(error.message, new RegExp(customPin.engine.tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+      assert.match(error.message, new RegExp(key));
+      assert.ok(error.message.includes(blockedCache), `expected cache path in error: ${error.message}`);
+      assert.match(error.message, /GELDMACHER_DESIGN_ENGINE_CACHE_DIR/);
+      return true;
+    },
+  );
+
+  // Unwritable cache directory via POSIX read-only permissions (EACCES).
+  if (process.platform !== 'win32' && typeof process.getuid === 'function' && process.getuid() !== 0) {
+    const readOnlyDir = path.join(scratch(t), 'readonly-cache');
+    fs.mkdirSync(readOnlyDir, { recursive: true });
+    fs.chmodSync(readOnlyDir, 0o555);
+    try {
+      await assert.rejects(
+        ensureEngine(root, {
+          cacheRoot: readOnlyDir,
+          fetchImpl: async () => new Response(payload, { status: 200, headers: { 'content-length': String(payload.length) } }),
+        }),
+        (error) => {
+          assert.match(error.message, new RegExp(customPin.engine.tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+          assert.match(error.message, new RegExp(key));
+          assert.ok(error.message.includes(readOnlyDir), `expected read-only cache path in error: ${error.message}`);
+          assert.match(error.message, /EACCES|EPERM/);
+          assert.match(error.message, /GELDMACHER_DESIGN_ENGINE_CACHE_DIR/);
+          return true;
+        },
+      );
+    } finally {
+      fs.chmodSync(readOnlyDir, 0o755);
+    }
+  }
+});
+
+test('background engine download uses a single-flight lock, avoids duplicate spawns, and recovers from stale locks', (t) => {
+  const cacheRoot = path.join(scratch(t), 'bg-cache');
+  const spawned = [];
+  const fakeSpawn = (file, args, options) => {
+    spawned.push({ file, args, options });
+    return { pid: process.pid, unref() {} };
+  };
+
+  assert.equal(inspectEngineCache(pluginRoot, { cacheRoot }).state, 'missing');
+
+  const first = startBackgroundEngineDownload(pluginRoot, { cacheRoot, spawnProcess: fakeSpawn });
+  assert.equal(first.ready, false);
+  assert.equal(first.started, true);
+  assert.equal(first.inProgress, false);
+  assert.equal(spawned.length, 1);
+  assert.equal(spawned[0].args[1], '--fetch-locked');
+  assert.equal(spawned[0].options.detached, true);
+  assert.equal(fs.existsSync(first.lockPath), true);
+
+  // Subsequent calls while the lock PID is alive do not spawn another download.
+  const second = startBackgroundEngineDownload(pluginRoot, { cacheRoot, spawnProcess: fakeSpawn });
+  const third = startBackgroundEngineDownload(pluginRoot, { cacheRoot, spawnProcess: fakeSpawn });
+  assert.equal(second.started, false);
+  assert.equal(second.inProgress, true);
+  assert.equal(third.started, false);
+  assert.equal(third.inProgress, true);
+  assert.equal(spawned.length, 1);
+
+  // Dead PID / stale lock is recovered automatically on the next call.
+  fs.writeFileSync(first.lockPath, JSON.stringify({ pid: 999_999_999, startedAt: Date.now() - 60_000, token: 'stale' }));
+  const recovered = startBackgroundEngineDownload(pluginRoot, { cacheRoot, spawnProcess: fakeSpawn });
+  assert.equal(recovered.started, true);
+  assert.equal(recovered.inProgress, false);
+  assert.equal(spawned.length, 2);
+
+  // Spawn failure cleans up the lockfile and surfaces an error.
+  fs.rmSync(first.lockPath, { force: true });
+  assert.throws(
+    () => startBackgroundEngineDownload(pluginRoot, { cacheRoot, spawnProcess: () => { throw new Error('spawn failed'); } }),
+    /spawn failed/,
+  );
+  assert.equal(fs.existsSync(first.lockPath), false);
+
+  // Unwritable cache root surfaces an actionable error naming GELDMACHER_DESIGN_ENGINE_CACHE_DIR.
+  const blocker = write(scratch(t), 'bg-blocker', 'file');
+  assert.throws(
+    () => startBackgroundEngineDownload(pluginRoot, { cacheRoot: path.join(blocker, 'cache'), spawnProcess: fakeSpawn }),
+    /GELDMACHER_DESIGN_ENGINE_CACHE_DIR/,
+  );
 });
 
 test('runtime overrides cannot replace binary, provider, skill root, update policy or cache destination', (t) => {

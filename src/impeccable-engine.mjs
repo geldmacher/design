@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const enginePlatforms = Object.freeze(['darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64', 'windows-x64']);
@@ -10,11 +10,25 @@ export const DEFAULT_DOWNLOAD_TIMEOUT_MS = 60_000;
 const MAX_REDIRECTS = 5;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const CONCURRENT_RENAME_ERRORS = new Set(['EPERM', 'EACCES', 'EBUSY', 'EEXIST']);
+const CACHE_LOCK_FILENAME = '.download.lock';
+const LOCK_STARTUP_GRACE_MS = 5_000;
+const LOCK_STALE_GRACE_MS = 30_000;
 
 export const engineFile = (platform) => `impeccable-${platform}${platform === 'windows-x64' ? '.exe' : ''}`;
 export const engineBinaryName = (platform) => (platform === 'windows-x64' ? 'impeccable.exe' : 'impeccable');
 export const enginePlatformKey = (platform = process.platform, arch = process.arch) => `${platform === 'win32' ? 'windows' : platform}-${arch}`;
 export const engineCacheRelativePath = (tag, platform) => `${tag}/${platform}/${engineBinaryName(platform)}`;
+
+function taggedError(message) {
+  return Object.assign(new Error(message), { isImpeccableEngineError: true });
+}
+
+function formatCacheFsError(error, { tag, platformKey, targetPath, cacheRoot, action = 'write' }) {
+  if (error?.isImpeccableEngineError) return error;
+  return taggedError(
+    `Cannot ${action} Impeccable engine ${tag} (${platformKey}) at cache path ${targetPath}: ${error?.message || String(error)}. Ensure ${cacheRoot} is writable or set GELDMACHER_DESIGN_ENGINE_CACHE_DIR to a writable absolute directory.`,
+  );
+}
 
 export function validateEngine(engine) {
   const exact = (value, keys) => value && typeof value === 'object' && JSON.stringify(Object.keys(value).sort()) === JSON.stringify([...keys].sort());
@@ -104,73 +118,142 @@ function lstatOrNull(target) {
   }
 }
 
-function assertPhysicalDirectory(dirPath, label) {
-  const stat = lstatOrNull(dirPath);
+function assertPhysicalDirectory(dirPath, label, context) {
+  let stat;
+  try {
+    stat = lstatOrNull(dirPath);
+  } catch (error) {
+    throw formatCacheFsError(error, { ...context, targetPath: dirPath, action: 'access' });
+  }
   if (!stat) return null;
-  if (stat.isSymbolicLink()) throw new Error(`Impeccable engine cache path crosses a symlink (${label}): ${dirPath}`);
-  if (!stat.isDirectory()) throw new Error(`Impeccable engine cache path is not a directory (${label}): ${dirPath}`);
+  if (stat.isSymbolicLink()) throw taggedError(`Impeccable engine cache path crosses a symlink (${label}): ${dirPath}`);
+  if (!stat.isDirectory()) {
+    throw taggedError(
+      `Impeccable engine cache path is not a directory (${label}): ${dirPath}. Remove the conflicting file or set GELDMACHER_DESIGN_ENGINE_CACHE_DIR to a writable directory.`,
+    );
+  }
   return stat;
 }
 
 function ensurePhysicalCacheDirectory(cacheRoot, tag, platformKey) {
-  const existingRoot = assertPhysicalDirectory(cacheRoot, 'cache root');
+  const context = { tag, platformKey, cacheRoot };
+  const existingRoot = assertPhysicalDirectory(cacheRoot, 'cache root', context);
   if (!existingRoot) {
-    fs.mkdirSync(cacheRoot, { recursive: true });
-    assertPhysicalDirectory(cacheRoot, 'cache root');
+    try {
+      fs.mkdirSync(cacheRoot, { recursive: true });
+    } catch (error) {
+      throw formatCacheFsError(error, { ...context, targetPath: cacheRoot, action: 'create' });
+    }
+    assertPhysicalDirectory(cacheRoot, 'cache root', context);
   }
-  const base = fs.realpathSync(cacheRoot);
+  let base;
+  try {
+    base = fs.realpathSync(cacheRoot);
+  } catch (error) {
+    throw formatCacheFsError(error, { ...context, targetPath: cacheRoot, action: 'access' });
+  }
   let current = base;
   for (const [segment, label] of [[tag, 'engine tag'], [platformKey, 'platform']]) {
     current = path.join(current, segment);
-    const existing = assertPhysicalDirectory(current, label);
+    const existing = assertPhysicalDirectory(current, label, context);
     if (!existing) {
       try {
         fs.mkdirSync(current);
       } catch (error) {
-        if (error?.code !== 'EEXIST') throw error;
+        if (error?.code !== 'EEXIST') {
+          throw formatCacheFsError(error, { ...context, targetPath: current, action: 'create' });
+        }
       }
-      assertPhysicalDirectory(current, label);
+      assertPhysicalDirectory(current, label, context);
     }
   }
   return { base, platformDir: current };
 }
 
 function inspectCachedEngine(cacheRoot, engine, platformKey) {
+  const context = { tag: engine.tag, platformKey, cacheRoot };
   const relative = engineCacheRelativePath(engine.tag, platformKey);
   const expectedPath = path.join(cacheRoot, engine.tag, platformKey, engineBinaryName(platformKey));
-  const rootStat = assertPhysicalDirectory(cacheRoot, 'cache root');
-  if (!rootStat) return { state: 'missing', file: expectedPath, cacheRelative: relative };
-  const base = fs.realpathSync(cacheRoot);
+  const rootStat = assertPhysicalDirectory(cacheRoot, 'cache root', context);
+  if (!rootStat) return { state: 'missing', file: expectedPath, cacheDir: cacheRoot, cacheRelative: relative };
+  let base;
+  try {
+    base = fs.realpathSync(cacheRoot);
+  } catch (error) {
+    throw formatCacheFsError(error, { ...context, targetPath: cacheRoot, action: 'access' });
+  }
   let current = base;
   for (const [segment, label] of [[engine.tag, 'engine tag'], [platformKey, 'platform']]) {
     current = path.join(current, segment);
-    const stat = assertPhysicalDirectory(current, label);
-    if (!stat) return { state: 'missing', file: path.join(base, engine.tag, platformKey, engineBinaryName(platformKey)), cacheRelative: relative };
+    const stat = assertPhysicalDirectory(current, label, context);
+    if (!stat) {
+      return {
+        state: 'missing',
+        file: path.join(base, engine.tag, platformKey, engineBinaryName(platformKey)),
+        cacheDir: base,
+        cacheRelative: relative,
+      };
+    }
   }
   const file = path.join(current, engineBinaryName(platformKey));
-  const fileStat = lstatOrNull(file);
-  if (!fileStat) return { state: 'missing', file, cacheRelative: relative };
+  let fileStat;
+  try {
+    fileStat = lstatOrNull(file);
+  } catch (error) {
+    throw formatCacheFsError(error, { ...context, targetPath: file, action: 'access' });
+  }
+  if (!fileStat) return { state: 'missing', file, cacheDir: base, cacheRelative: relative };
   if (fileStat.isSymbolicLink()) {
-    throw new Error(`Cached Impeccable engine path crosses a symlink: ${file}`);
+    throw taggedError(`Cached Impeccable engine path crosses a symlink: ${file}`);
   }
   if (!fileStat.isFile()) {
-    throw new Error(`Cached Impeccable engine path is not a regular file: ${file}`);
+    throw taggedError(`Cached Impeccable engine path is not a regular file: ${file}`);
   }
   const asset = engine.assets[platformKey];
-  const bytes = fs.readFileSync(file);
+  let bytes;
+  try {
+    bytes = fs.readFileSync(file);
+  } catch (error) {
+    throw formatCacheFsError(error, { ...context, targetPath: file, action: 'read' });
+  }
   const digest = createHash('sha256').update(bytes).digest('hex');
   if (bytes.length !== asset.size || digest !== asset.sha256) {
-    throw new Error(
+    throw taggedError(
       `Cached Impeccable engine failed SHA-256 or size verification (${platformKey}): expected ${asset.sha256} (${asset.size} bytes), got ${digest} (${bytes.length} bytes) at ${file}. Remove the corrupted file and retry to download the verified binary.`,
     );
   }
   // Unix execute bits are authoritative on POSIX hosts only. Windows does not use mode 0111.
   if (process.platform !== 'win32' && platformKey !== 'windows-x64' && !(fileStat.mode & 0o111)) {
-    throw new Error(
+    throw taggedError(
       `Cached Impeccable engine is not executable (${platformKey}): ${file}. Run chmod +x or remove the file and retry.`,
     );
   }
   return { state: 'ready', file, cacheDir: base, cacheRelative: relative };
+}
+
+export function inspectEngineCache(root, {
+  platform = process.platform,
+  arch = process.arch,
+  env = process.env,
+  cacheRoot,
+} = {}) {
+  const key = enginePlatformKey(platform, arch);
+  if (!enginePlatforms.includes(key)) {
+    throw new Error(`Unsupported Impeccable engine platform: ${key}. Supported platforms: ${enginePlatforms.join(', ')}.`);
+  }
+  const pin = readEnginePin(root);
+  const resolvedRoot = cacheRoot ?? resolveEngineCacheRoot({ env, platform });
+  const inspected = inspectCachedEngine(resolvedRoot, pin.engine, key);
+  return {
+    state: inspected.state,
+    file: inspected.file,
+    cacheDir: inspected.cacheDir,
+    cacheRelative: inspected.cacheRelative,
+    engineVersion: pin.engine.version,
+    engineTag: pin.engine.tag,
+    platform: key,
+    pluginRoot: fs.realpathSync(root),
+  };
 }
 
 export function engineCachePath(root, { platform = process.platform, arch = process.arch, env = process.env, cacheRoot } = {}) {
@@ -189,10 +272,10 @@ function assertHttpsUrl(urlString, label) {
   try {
     parsed = new URL(urlString);
   } catch {
-    throw new Error(`Invalid Impeccable engine ${label} URL: ${urlString}`);
+    throw taggedError(`Invalid Impeccable engine ${label} URL: ${urlString}`);
   }
   if (parsed.protocol !== 'https:') {
-    throw new Error(`Refusing non-HTTPS Impeccable engine ${label} URL (${parsed.protocol}): ${urlString}`);
+    throw taggedError(`Refusing non-HTTPS Impeccable engine ${label} URL (${parsed.protocol}): ${urlString}`);
   }
   return parsed.toString();
 }
@@ -203,8 +286,8 @@ async function fetchPinnedAsset({ url, tag, platformKey, targetDir, fetchImpl, t
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     const remainingMs = deadline - Date.now();
     if (remainingMs <= 0) {
-      throw new Error(
-        `Timed out after ${timeoutMs}ms downloading Impeccable engine ${tag} (${platformKey}) from ${url}. Check network access or retry.`,
+      throw taggedError(
+        `Timed out after ${timeoutMs}ms downloading Impeccable engine ${tag} (${platformKey}) from ${url}. Check network access or retry (or pre-populate ${targetDir} / set GELDMACHER_DESIGN_ENGINE_CACHE_DIR).`,
       );
     }
     let response;
@@ -216,22 +299,23 @@ async function fetchPinnedAsset({ url, tag, platformKey, targetDir, fetchImpl, t
       });
     } catch (error) {
       if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
-        throw new Error(
-          `Timed out after ${timeoutMs}ms downloading Impeccable engine ${tag} (${platformKey}) from ${url}. Check network access or retry.`,
+        throw taggedError(
+          `Timed out after ${timeoutMs}ms downloading Impeccable engine ${tag} (${platformKey}) from ${url}. Check network access or retry (or pre-populate ${targetDir} / set GELDMACHER_DESIGN_ENGINE_CACHE_DIR).`,
         );
       }
-      throw new Error(
-        `Failed to download Impeccable engine ${tag} (${platformKey}) from ${url}: ${error?.message || String(error)}. Check network access or pre-populate the verified binary in ${targetDir}.`,
+      const cause = error?.cause?.message && error.cause.message !== error.message ? ` (${error.cause.message})` : '';
+      throw taggedError(
+        `Failed to download Impeccable engine ${tag} (${platformKey}) from ${url}: ${error?.message || String(error)}${cause}. Check network access or pre-populate the verified binary in ${targetDir} (or set GELDMACHER_DESIGN_ENGINE_CACHE_DIR).`,
       );
     }
     if (REDIRECT_STATUSES.has(response.status)) {
       response.body?.cancel?.().catch(() => {});
       const location = response.headers?.get?.('location');
       if (!location) {
-        throw new Error(`Impeccable engine download redirect missing Location header (HTTP ${response.status}) for ${tag} (${platformKey}).`);
+        throw taggedError(`Impeccable engine download redirect missing Location header (HTTP ${response.status}) for ${tag} (${platformKey}).`);
       }
       if (hop === MAX_REDIRECTS) {
-        throw new Error(`Too many redirects (${MAX_REDIRECTS}) downloading Impeccable engine ${tag} (${platformKey}) from ${url}.`);
+        throw taggedError(`Too many redirects (${MAX_REDIRECTS}) downloading Impeccable engine ${tag} (${platformKey}) from ${url}.`);
       }
       currentUrl = assertHttpsUrl(new URL(location, currentUrl).toString(), 'redirect');
       continue;
@@ -239,13 +323,13 @@ async function fetchPinnedAsset({ url, tag, platformKey, targetDir, fetchImpl, t
     if (!response.ok) {
       response.body?.cancel?.().catch(() => {});
       const statusText = response.statusText ? ` ${response.statusText}` : '';
-      throw new Error(
+      throw taggedError(
         `Failed to download Impeccable engine ${tag} (${platformKey}) from ${url}: HTTP ${response.status}${statusText}.`,
       );
     }
     return { response, deadline };
   }
-  throw new Error(`Too many redirects downloading Impeccable engine ${tag} (${platformKey}) from ${url}.`);
+  throw taggedError(`Too many redirects downloading Impeccable engine ${tag} (${platformKey}) from ${url}.`);
 }
 
 export async function downloadAndInstallEngine({
@@ -295,7 +379,7 @@ export async function downloadAndInstallEngine({
     const declaredSize = Number(contentLengthHeader);
     if (!Number.isSafeInteger(declaredSize) || declaredSize !== asset.size) {
       response.body?.cancel?.().catch(() => {});
-      throw new Error(
+      throw taggedError(
         `Downloaded Impeccable engine size mismatch for ${key}: expected ${asset.size} bytes, server reported ${contentLengthHeader}. Refusing to install unverified binary.`,
       );
     }
@@ -305,29 +389,53 @@ export async function downloadAndInstallEngine({
   const binaryName = engineBinaryName(key);
   const finalPath = path.join(platformDir, binaryName);
   const tempPath = path.join(platformDir, `.${binaryName}.${process.pid}.${randomBytes(8).toString('hex')}.tmp`);
+  const fsContext = { tag: pin.engine.tag, platformKey: key, cacheRoot: resolvedCacheRoot };
 
   let fd = null;
   let installed = false;
   try {
-    fd = fs.openSync(tempPath, 'wx', 0o600);
+    try {
+      fd = fs.openSync(tempPath, 'wx', 0o600);
+    } catch (error) {
+      throw formatCacheFsError(error, { ...fsContext, targetPath: tempPath, action: 'write' });
+    }
     const hash = createHash('sha256');
     let written = 0;
 
     const writeChunk = (chunk) => {
       if (Date.now() > deadline) {
-        throw new Error(
-          `Timed out after ${timeoutMs}ms downloading Impeccable engine ${pin.engine.tag} (${key}) from ${asset.url}.`,
+        throw taggedError(
+          `Timed out after ${timeoutMs}ms downloading Impeccable engine ${pin.engine.tag} (${key}) from ${asset.url}. Check network access and retry, or pre-populate the verified binary in ${targetDir} (or set GELDMACHER_DESIGN_ENGINE_CACHE_DIR).`,
         );
       }
       const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       written += buffer.length;
       if (written > asset.size) {
-        throw new Error(
+        throw taggedError(
           `Downloaded Impeccable engine exceeded expected size (${asset.size} bytes) for ${key}. Refusing to install unverified binary.`,
         );
       }
       hash.update(buffer);
-      if (buffer.length > 0) fs.writeSync(fd, buffer);
+      if (buffer.length > 0) {
+        try {
+          fs.writeSync(fd, buffer);
+        } catch (error) {
+          throw formatCacheFsError(error, { ...fsContext, targetPath: tempPath, action: 'write' });
+        }
+      }
+    };
+
+    const formatStreamError = (error) => {
+      if (error?.isImpeccableEngineError) return error;
+      if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+        return taggedError(
+          `Timed out after ${timeoutMs}ms downloading Impeccable engine ${pin.engine.tag} (${key}) from ${asset.url}. Check network access and retry, or pre-populate the verified binary in ${targetDir} (or set GELDMACHER_DESIGN_ENGINE_CACHE_DIR).`,
+        );
+      }
+      const cause = error?.cause?.message && error.cause.message !== error.message ? ` (${error.cause.message})` : '';
+      return taggedError(
+        `Download of Impeccable engine ${pin.engine.tag} (${key}) from ${asset.url} was interrupted after ${written} of ${asset.size} bytes: ${error?.message || String(error)}${cause}. Check network stability and retry, or pre-populate the verified binary in ${targetDir} (or set GELDMACHER_DESIGN_ENGINE_CACHE_DIR).`,
+      );
     };
 
     if (response.body && typeof response.body[Symbol.asyncIterator] === 'function') {
@@ -335,34 +443,39 @@ export async function downloadAndInstallEngine({
         for await (const chunk of response.body) writeChunk(chunk);
       } catch (error) {
         response.body?.cancel?.().catch(() => {});
-        if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
-          throw new Error(
-            `Timed out after ${timeoutMs}ms downloading Impeccable engine ${pin.engine.tag} (${key}) from ${asset.url}.`,
-          );
-        }
-        throw error;
+        throw formatStreamError(error);
       }
     } else {
-      writeChunk(Buffer.from(await response.arrayBuffer()));
+      let arrayBuffer;
+      try {
+        arrayBuffer = await response.arrayBuffer();
+      } catch (error) {
+        throw formatStreamError(error);
+      }
+      writeChunk(Buffer.from(arrayBuffer));
     }
 
     fs.closeSync(fd);
     fd = null;
 
     if (written !== asset.size) {
-      throw new Error(
+      throw taggedError(
         `Downloaded Impeccable engine size mismatch for ${key}: expected ${asset.size} bytes, got ${written} bytes. Refusing to install unverified binary.`,
       );
     }
     const digest = hash.digest('hex');
     if (digest !== asset.sha256) {
-      throw new Error(
+      throw taggedError(
         `Downloaded Impeccable engine SHA-256 mismatch for ${key}: expected ${asset.sha256}, got ${digest}. Refusing to install unverified binary.`,
       );
     }
 
     if (process.platform !== 'win32' && key !== 'windows-x64') {
-      fs.chmodSync(tempPath, 0o755);
+      try {
+        fs.chmodSync(tempPath, 0o755);
+      } catch (error) {
+        throw formatCacheFsError(error, { ...fsContext, targetPath: tempPath, action: 'set permissions on' });
+      }
     }
 
     try {
@@ -385,7 +498,7 @@ export async function downloadAndInstallEngine({
           };
         }
       }
-      throw renameError;
+      throw formatCacheFsError(renameError, { ...fsContext, targetPath: finalPath, action: 'install' });
     }
   } finally {
     if (fd !== null) {
@@ -398,7 +511,7 @@ export async function downloadAndInstallEngine({
 
   const verified = inspectCachedEngine(resolvedCacheRoot, pin.engine, key);
   if (verified.state !== 'ready') {
-    throw new Error(`Impeccable engine failed post-install verification at ${finalPath}.`);
+    throw taggedError(`Impeccable engine failed post-install verification at ${finalPath}.`);
   }
   return {
     file: verified.file,
@@ -410,6 +523,156 @@ export async function downloadAndInstallEngine({
     pluginRoot: fs.realpathSync(root),
     downloaded: true,
   };
+}
+
+function isProcessAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error?.code === 'EPERM';
+  }
+}
+
+function readLockFile(lockPath) {
+  try {
+    const stat = fs.lstatSync(lockPath);
+    if (stat.isSymbolicLink() || !stat.isFile()) return { invalid: true, mtimeMs: stat.mtimeMs };
+    const parsed = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+    return { ...parsed, mtimeMs: stat.mtimeMs };
+  } catch (error) {
+    if (error?.code === 'ENOENT') return null;
+    return { invalid: true, mtimeMs: 0 };
+  }
+}
+
+function isDownloadLockAlive(lockData, timeoutMs) {
+  if (!lockData || lockData.invalid) return false;
+  const startedAt = Number.isFinite(lockData.startedAt) ? lockData.startedAt : lockData.mtimeMs;
+  const age = Date.now() - startedAt;
+  if (age > timeoutMs + LOCK_STALE_GRACE_MS) return false;
+  if (lockData.pid === null || lockData.pid === undefined) {
+    return age <= LOCK_STARTUP_GRACE_MS;
+  }
+  return isProcessAlive(lockData.pid);
+}
+
+function releaseLockIfOwned(lockPath, token) {
+  try {
+    const current = readLockFile(lockPath);
+    if (current && current.token === token) fs.rmSync(lockPath, { force: true });
+  } catch { /* ignore cleanup errors */ }
+}
+
+export function startBackgroundEngineDownload(root, {
+  platform = process.platform,
+  arch = process.arch,
+  env = process.env,
+  cacheRoot,
+  timeoutMs = DEFAULT_DOWNLOAD_TIMEOUT_MS,
+  spawnProcess = spawn,
+} = {}) {
+  const key = enginePlatformKey(platform, arch);
+  if (!enginePlatforms.includes(key)) {
+    throw new Error(`Unsupported Impeccable engine platform: ${key}. Supported platforms: ${enginePlatforms.join(', ')}.`);
+  }
+  const pin = readEnginePin(root);
+  const resolvedCacheRoot = cacheRoot ?? resolveEngineCacheRoot({ env, platform });
+  const inspected = inspectCachedEngine(resolvedCacheRoot, pin.engine, key);
+  if (inspected.state === 'ready') {
+    return {
+      started: false,
+      inProgress: false,
+      ready: true,
+      file: inspected.file,
+      cacheDir: inspected.cacheDir,
+      engineVersion: pin.engine.version,
+      engineTag: pin.engine.tag,
+      platform: key,
+    };
+  }
+
+  const { base, platformDir } = ensurePhysicalCacheDirectory(resolvedCacheRoot, pin.engine.tag, key);
+  const lockPath = path.join(platformDir, CACHE_LOCK_FILENAME);
+  const token = randomBytes(12).toString('hex');
+  const fsContext = { tag: pin.engine.tag, platformKey: key, cacheRoot: resolvedCacheRoot };
+
+  let fd = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      fd = fs.openSync(lockPath, 'wx', 0o600);
+      break;
+    } catch (error) {
+      if (error?.code !== 'EEXIST') {
+        throw formatCacheFsError(error, { ...fsContext, targetPath: lockPath, action: 'lock' });
+      }
+      const existing = readLockFile(lockPath);
+      if (isDownloadLockAlive(existing, timeoutMs)) {
+        return {
+          started: false,
+          inProgress: true,
+          ready: false,
+          lockPath,
+          cacheDir: base,
+          engineVersion: pin.engine.version,
+          engineTag: pin.engine.tag,
+          platform: key,
+        };
+      }
+      if (attempt === 0) {
+        try { fs.rmSync(lockPath, { force: true }); } catch { /* retry will handle contention */ }
+        continue;
+      }
+      return {
+        started: false,
+        inProgress: true,
+        ready: false,
+        lockPath,
+        cacheDir: base,
+        engineVersion: pin.engine.version,
+        engineTag: pin.engine.tag,
+        platform: key,
+      };
+    }
+  }
+
+  try {
+    fs.writeSync(fd, JSON.stringify({ pid: null, startedAt: Date.now(), token }));
+  } finally {
+    fs.closeSync(fd);
+  }
+
+  const realRoot = fs.realpathSync(root);
+  const helper = fileURLToPath(import.meta.url);
+  try {
+    const child = spawnProcess(
+      process.execPath,
+      [helper, '--fetch-locked', realRoot, platform, arch, resolvedCacheRoot, String(timeoutMs), lockPath, token],
+      {
+        detached: true,
+        stdio: 'ignore',
+        shell: false,
+        windowsHide: true,
+        env,
+      },
+    );
+    child?.unref?.();
+    return {
+      started: true,
+      inProgress: false,
+      ready: false,
+      pid: child?.pid ?? null,
+      lockPath,
+      cacheDir: base,
+      engineVersion: pin.engine.version,
+      engineTag: pin.engine.tag,
+      platform: key,
+    };
+  } catch (error) {
+    releaseLockIfOwned(lockPath, token);
+    throw error;
+  }
 }
 
 export async function ensureEngine(root, {
@@ -441,7 +704,7 @@ export async function ensureEngine(root, {
     };
   }
   if (!allowDownload) {
-    throw new Error(
+    throw taggedError(
       `Impeccable engine ${pin.engine.tag} (${key}) is not cached at ${inspected.file} and automatic download is disabled.`,
     );
   }
@@ -484,7 +747,7 @@ export function resolveEngine(root, {
     };
   }
   if (!allowDownload) {
-    throw new Error(
+    throw taggedError(
       `Impeccable engine ${pin.engine.tag} (${key}) is not cached at ${inspected.file} and automatic download is disabled.`,
     );
   }
@@ -502,11 +765,12 @@ export function resolveEngine(root, {
     },
   );
   if (child.error || child.status !== 0) {
+    const assetUrl = pin.engine.assets[key].url;
     const detail = child.stderr?.trim()
       || (child.error?.code === 'ETIMEDOUT'
-        ? `Timed out after ${downloadTimeoutMs}ms downloading Impeccable engine ${pin.engine.tag} (${key}).`
+        ? `Timed out after ${downloadTimeoutMs}ms downloading Impeccable engine ${pin.engine.tag} (${key}) from ${assetUrl}. Check network access and retry, or set GELDMACHER_DESIGN_ENGINE_CACHE_DIR.`
         : child.error?.message)
-      || `Failed to download Impeccable engine ${pin.engine.tag} (${key}) (exit ${child.status}).`;
+      || `Failed to download Impeccable engine ${pin.engine.tag} (${key}) from ${assetUrl} (exit ${child.status}). Check network access or set GELDMACHER_DESIGN_ENGINE_CACHE_DIR.`;
     throw new Error(detail);
   }
 
@@ -531,15 +795,32 @@ const isDirectExecution = process.argv[1]
   && fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url));
 
 if (isDirectExecution) {
-  const [mode, root, platform, arch, cacheRoot, timeoutArg] = process.argv.slice(2);
-  if (mode !== '--fetch' || !root || !platform || !arch || !cacheRoot) {
-    process.stderr.write('Usage: impeccable-engine.mjs --fetch <pluginRoot> <platform> <arch> <cacheRoot> [timeoutMs]\n');
+  const [mode, root, platform, arch, cacheRoot, timeoutArg, lockPath, token] = process.argv.slice(2);
+  if ((mode !== '--fetch' && mode !== '--fetch-locked') || !root || !platform || !arch || !cacheRoot) {
+    process.stderr.write('Usage: impeccable-engine.mjs --fetch|--fetch-locked <pluginRoot> <platform> <arch> <cacheRoot> [timeoutMs] [lockPath] [token]\n');
     process.exit(2);
   }
   const parsedTimeout = timeoutArg ? Number(timeoutArg) : DEFAULT_DOWNLOAD_TIMEOUT_MS;
   const timeoutMs = Number.isFinite(parsedTimeout) && parsedTimeout > 0 ? parsedTimeout : DEFAULT_DOWNLOAD_TIMEOUT_MS;
-  downloadAndInstallEngine({ root, platform, arch, cacheRoot, timeoutMs }).catch((error) => {
-    process.stderr.write(`${error.message}\n`);
-    process.exit(1);
-  });
+  if (mode === '--fetch-locked' && lockPath && token) {
+    try {
+      const current = readLockFile(lockPath);
+      if (current && current.token === token) {
+        fs.writeFileSync(lockPath, JSON.stringify({ pid: process.pid, startedAt: current.startedAt || Date.now(), token }));
+      }
+    } catch { /* ignore lock update failures */ }
+    downloadAndInstallEngine({ root, platform, arch, cacheRoot, timeoutMs })
+      .catch((error) => {
+        process.stderr.write(`${error.message}\n`);
+        process.exitCode = 1;
+      })
+      .finally(() => {
+        releaseLockIfOwned(lockPath, token);
+      });
+  } else {
+    downloadAndInstallEngine({ root, platform, arch, cacheRoot, timeoutMs }).catch((error) => {
+      process.stderr.write(`${error.message}\n`);
+      process.exit(1);
+    });
+  }
 }

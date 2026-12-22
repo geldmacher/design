@@ -38,7 +38,7 @@
       "local-world-selection"
     ],
     "patch": "upstream/patches/impeccable-plugin.patch",
-    "patchSha256": "a27903a28047c7c5b50abf1e5570f471ff45feea6d0fdf505071a5dd1aaaa026",
+    "patchSha256": "3498617b05d2d9da5b29714ea3fcda8fdbcbd2d66d446eb1bc131ad965ebd918",
     "files": [
       {
         "source": ".cursor/agents/impeccable-asset-producer.md",

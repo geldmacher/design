@@ -75,9 +75,12 @@ export function runBundledImpeccable({
   args = [],
   input,
   timeout,
+  downloadTimeoutMs = DEFAULT_DOWNLOAD_TIMEOUT_MS,
+  allowDownload = true,
   env = process.env,
   extraEnv = {},
   spawn = spawnSync,
+  resolve = resolveEngine,
 } = {}) {
   const verb = command || ENGINE_COMMANDS[scriptId];
   const accountRefusal = rejectBundledAccountCommand(verb);
@@ -96,10 +99,7 @@ export function runBundledImpeccable({
   let noticeCache;
   try {
     const runtimeEnv = { ...env, ...extraEnv };
-    const downloadTimeoutMs = Number.isFinite(timeout) && timeout > 0
-      ? Math.max(250, Math.min(timeout > 1000 ? timeout - 500 : timeout, DEFAULT_DOWNLOAD_TIMEOUT_MS))
-      : DEFAULT_DOWNLOAD_TIMEOUT_MS;
-    const runtime = resolveEngine(pluginRoot, { env: runtimeEnv, downloadTimeoutMs });
+    const runtime = resolve(pluginRoot, { env: runtimeEnv, allowDownload, downloadTimeoutMs });
     if (!verb) throw new Error(`Unknown engine command: ${scriptId}`);
     const resolvedHost = resolvePluginHost(host, pluginRoot, env);
     if (verb === 'context') noticeCache = fs.mkdtempSync(path.join(os.tmpdir(), 'design-context-'));
