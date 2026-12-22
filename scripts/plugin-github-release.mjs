@@ -25,8 +25,7 @@ import {
 
 export const PLUGIN_NAME = "geldmacher-design";
 export const RELEASE_HOSTS = Object.freeze(["cursor", "codex", "opencode"]);
-const PROVENANCE_HOSTS = Object.freeze({ 1: Object.freeze(["cursor", "codex"]), 2: RELEASE_HOSTS });
-export const PROVENANCE_SCHEMA = 2;
+export const PROVENANCE_SCHEMA = 3;
 const scriptPath = fileURLToPath(import.meta.url);
 export const defaultRoot = dirname(dirname(scriptPath));
 const fixedArchiveTime = "1980-01-01T00:00:00Z";
@@ -496,9 +495,8 @@ function targetManifest(host) {
 }
 
 function hostsForProvenance(provenance) {
-  const hosts = PROVENANCE_HOSTS[provenance?.schema];
-  if (!hosts) throw new Error("provenance.json identity is invalid");
-  return hosts;
+  if (provenance?.schema !== PROVENANCE_SCHEMA) throw new Error("Unsupported provenance.json schema (expected 3)");
+  return RELEASE_HOSTS;
 }
 
 export function assertProvenanceShape(provenance) {
@@ -604,7 +602,7 @@ function verifyProvenance(provenance) {
   if (provenance.source?.clean !== true) throw new Error("provenance source must be clean");
   if (!/^[0-9a-f]{64}$/.test(provenance.release_notes_sha256 ?? "")) throw new Error("provenance release notes hash is invalid");
   if (provenance.receipt_sha256 !== receiptForProvenance(provenance)) throw new Error("provenance receipt is invalid");
-  if (provenance.release_gate?.result !== "passed"
+  if (provenance.release_gate?.result !== "passed" || Object.keys(provenance.release_gate).length !== 2
     || JSON.stringify(provenance.release_gate.commands) !== JSON.stringify(["npm run release-check", "git diff --check"])) {
     throw new Error("provenance release gate is invalid");
   }

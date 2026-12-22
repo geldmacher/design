@@ -536,7 +536,7 @@ test("a failure after both swaps keeps the new directories and does not create a
       ...options,
       deployedAt: "2026-08-10T12:02:00.000Z",
       simulateFailure: "after-codex-add",
-    }), /stopped after replacing cursor, codex[\s\S]*Reinstall an older GitHub release[\s\S]*simulated failure after Codex add/);
+    }), /stopped after replacing cursor, codex[\s\S]*Reinstall the current GitHub release[\s\S]*simulated failure after Codex add/);
     assert.notEqual(readFileSync(join(paths.cursor, ".local-deploy.json"), "utf8"), oldCursor);
     assert.notEqual(readFileSync(join(paths.codex, ".local-deploy.json"), "utf8"), oldCodex);
     assert.equal(readFileSync(item.marketplace, "utf8"), oldMarketplace);
@@ -621,7 +621,7 @@ test("a Marketplace write failure after replacement stops without a backup direc
         env: codex.env,
         codexLifecycle: codex.lifecycle,
         simulateFailure,
-      }), /stopped after replacing cursor, codex, opencode[\s\S]*Reinstall an older GitHub release[\s\S]*simulated Marketplace/);
+      }), /stopped after replacing cursor, codex, opencode[\s\S]*Reinstall the current GitHub release[\s\S]*simulated Marketplace/);
       const paths = deploymentPaths(item.home, plugin);
       assert.equal(readFileSync(join(paths.cursor, "payload.txt"), "utf8"), "first\n");
       assert.equal(readFileSync(join(paths.codex, "payload.txt"), "utf8"), "first\n");
@@ -649,7 +649,7 @@ test("a partially mutating Codex install failure leaves the new source and repor
       hosts: ["codex"],
       env: codex.env,
       codexLifecycle: codex.lifecycle,
-    }), /stopped after replacing codex[\s\S]*Marketplace entry was updated and left in place[\s\S]*Codex activation was attempted and left in place[\s\S]*Reinstall an older GitHub release[\s\S]*activation exploded after mutation/);
+    }), /stopped after replacing codex[\s\S]*Marketplace entry was updated and left in place[\s\S]*Codex activation was attempted and left in place[\s\S]*Reinstall the current GitHub release[\s\S]*activation exploded after mutation/);
     const paths = deploymentPaths(item.home, plugin);
     assert.equal(readFileSync(join(paths.codex, "payload.txt"), "utf8"), "first\n");
     assert.notEqual(readFileSync(item.marketplace, "utf8"), marketplaceBefore);
@@ -678,7 +678,7 @@ test("a failure after Codex activation does not restore the previous registratio
     }), (error) => {
       assert.equal(error instanceof AggregateError, false);
       assert.match(error.message, /stopped after replacing codex/);
-      assert.match(error.message, /Reinstall an older GitHub release/);
+      assert.match(error.message, /Reinstall the current GitHub release/);
       assert.match(error.message, /simulated failure after Codex add/);
       assert.doesNotMatch(error.message, /restore exploded|verification exploded/);
       return true;
@@ -703,7 +703,7 @@ test("the production Codex lifecycle leaves a failed first install in place", ()
       hosts: ["codex"],
       env: codex.env,
       codexBinary: codex.binary,
-    }), /stopped after replacing codex[\s\S]*Reinstall an older GitHub release[\s\S]*fixture activation failed after mutation/);
+    }), /stopped after replacing codex[\s\S]*Reinstall the current GitHub release[\s\S]*fixture activation failed after mutation/);
     const state = codex.readState();
     assert.equal(state.installed.version.includes("+local.codex."), true);
     assert.deepEqual(state.events.map((event) => event.action), ["add"]);
@@ -737,7 +737,7 @@ test("the production Codex lifecycle leaves a failed update in place", () => {
       ...options,
       deployedAt: "2026-08-10T12:01:00.000Z",
       simulateFailure: "after-codex-add",
-    }), /stopped after replacing codex[\s\S]*Reinstall an older GitHub release[\s\S]*simulated failure after Codex add/);
+    }), /stopped after replacing codex[\s\S]*Reinstall the current GitHub release[\s\S]*simulated failure after Codex add/);
     const state = codex.readState();
     assert.notEqual(state.installed.version, first.targets.codex.local_version);
     assert.deepEqual(state.events.map((event) => event.action), ["add", "add"]);

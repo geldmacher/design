@@ -479,7 +479,7 @@ export function uninstallOpenCodeDeployment({ plugin, home, env = process.env } 
   } catch (error) {
     const restoreErrors = revertSharedConfigFiles(written);
     const packageNote = packageRemoved
-      ? ` The OpenCode package at ${paths.opencode} was removed. Reinstall an older GitHub release to recover it.`
+      ? ` The OpenCode package at ${paths.opencode} was removed. Reinstall the current GitHub release to recover it.`
       : "";
     if (restoreErrors.length > 0) {
       throw new AggregateError(
@@ -684,7 +684,7 @@ function replaceInstalledDirectory(destination, payload, { host, previous }) {
     const detail = previous
       ? `the previous ${host} install at ${destination} was removed and the new plugin could not be moved into place`
       : `the new ${host} plugin could not be moved into place at ${destination}`;
-    throw new Error(`${detail}: ${error.message}. Reinstall an older GitHub release to recover.`, { cause: error });
+    throw new Error(`${detail}: ${error.message}. Reinstall the current GitHub release to recover.`, { cause: error });
   }
 }
 
@@ -985,7 +985,7 @@ export function deployPreparedTargets({
     if (codexActivationAttempted) changes.push("Codex activation was attempted and left in place");
     const also = changes.length ? ` ${changes.join("; ")}.` : "";
     throw new Error(
-      `local plugin deployment stopped after replacing ${replaced}. Previous plugin directories were not kept.${also} Reinstall an older GitHub release to recover. Original failure: ${error.message}`,
+      `local plugin deployment stopped after replacing ${replaced}. Previous plugin directories were not kept.${also} Reinstall the current GitHub release to recover. Original failure: ${error.message}`,
       { cause: error },
     );
   } finally {

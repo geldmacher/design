@@ -416,7 +416,7 @@ test("production targets and archives are deterministic and contain exact host i
     runner: github.runner,
     gateResult: gate,
   });
-  assert.equal(first.provenance.schema, 2);
+  assert.equal(first.provenance.schema, 3);
   assert.deepEqual(Object.keys(first.provenance.targets), ["cursor", "codex", "opencode"]);
   for (const host of ["cursor", "codex", "opencode"]) {
     const name = `geldmacher-design-${host}-v0.7.0.zip`;
@@ -684,7 +684,7 @@ test("ahead main still rejects committed secret material", (t) => {
   assert.throws(() => completeRelease(releaseOptions(fixture, createGitHubRunner())), /secret material/);
 });
 
-test("schema 1 provenance accepts only Cursor and Codex targets", () => {
+test("only schema 3 provenance with all three host targets is accepted", () => {
   const version = "0.18.0";
   const target = (host) => ({
     archive: `geldmacher-design-${host}-v${version}.zip`,
@@ -709,15 +709,10 @@ test("schema 1 provenance accepts only Cursor and Codex targets", () => {
       "provenance.json",
     ],
   };
-  assert.doesNotThrow(() => assertProvenanceShape(provenance));
-  const extraHost = structuredClone(provenance);
-  extraHost.targets.opencode = target("opencode");
-  assert.throws(() => assertProvenanceShape(extraHost), /provenance targets fields differ/);
-  const schema2 = structuredClone(provenance);
-  schema2.schema = 2;
-  assert.throws(() => assertProvenanceShape(schema2), /provenance targets fields differ/);
-  schema2.targets.opencode = target("opencode");
-  schema2.published_assets = [
+  const current = { ...provenance, schema: 3 };
+  assert.throws(() => assertProvenanceShape(current), /provenance targets fields differ/);
+  current.targets.opencode = target("opencode");
+  current.published_assets = [
     `geldmacher-design-cursor-v${version}.zip`,
     `geldmacher-design-codex-v${version}.zip`,
     `geldmacher-design-opencode-v${version}.zip`,
@@ -725,7 +720,8 @@ test("schema 1 provenance accepts only Cursor and Codex targets", () => {
     "SHA256SUMS",
     "provenance.json",
   ];
-  assert.doesNotThrow(() => assertProvenanceShape(schema2));
+  assert.doesNotThrow(() => assertProvenanceShape(current));
+  for (const schema of [1, 2, "3"]) assert.throws(() => assertProvenanceShape({ ...current, schema }), /schema|identity/);
 });
 
 test("preparation and separate publication stop at either failed release check", (t) => {
