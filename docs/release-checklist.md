@@ -1,10 +1,10 @@
 # Release checklist
 
-## Offline repository gate
+## Repository gate
 
 - [ ] Node 22 or newer is active.
 - [ ] `npm ci` completes from `package-lock.json`.
-- [ ] `npm run release-check` passes (offline repository validation plus isolated engine tests using the pinned SHA-256-verified cache).
+- [ ] `npm run release-check` passes. Its engine tests start with an empty cache and download the pinned engine for this platform, so they need HTTPS access to `github.com`. To run them offline, set `GELDMACHER_DESIGN_ENGINE_CACHE_DIR` to a cache that already holds the verified engine.
 - [ ] `git diff --check` passes.
 - [ ] Manifest and package versions match the intended release.
 - [ ] `manifests/agent-plugin.json` validates against the locked Agent Plugins v1.0.0 schema.

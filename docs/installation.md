@@ -17,7 +17,7 @@ Plugin packages do not bundle all five cross-platform Impeccable binaries. On th
 - Windows: `%LOCALAPPDATA%\geldmacher-design\Cache\impeccable-engine` (fallback `%USERPROFILE%\AppData\Local\geldmacher-design\Cache\impeccable-engine`)
 - Custom cache directory: set `GELDMACHER_DESIGN_ENGINE_CACHE_DIR` to a writable absolute path (still strictly verified against the vendored SHA-256 pin).
 
-Subsequent runs for that pinned engine version execute from the local cache offline. When optional project hooks run against an empty cache, the hook allows the edit immediately and downloads the verified binary in the background so a slow first download never blocks or restarts on every edit.
+Subsequent runs for that pinned engine version execute from the local cache offline. When optional project hooks run against an empty cache, the hook allows the edit immediately and downloads the verified binary in the background so a slow first download never blocks or restarts on every edit. If a background download fails, the next edit is still allowed, reports the reason, and starts another attempt.
 
 ## Upgrading from older installs
 

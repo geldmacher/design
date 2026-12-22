@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { evaluatePluginHook } from '../hooks/impeccable-plugin-hook.mjs';
 import { resolveEngine, startBackgroundEngineDownload } from '../src/impeccable-engine.mjs';
 
@@ -96,6 +97,38 @@ test('empty-cache hook allows edits immediately and triggers one background down
   assert.equal(unwritable.payload.permission, 'allow');
   assert.equal(unwritable.diagnostic, true);
   assert.match(unwritable.payload.agent_message, /GELDMACHER_DESIGN_ENGINE_CACHE_DIR/);
+});
+
+test('a failed background download is reported on the next edit and retried', async (t) => {
+  const root = project(true);
+  const cache = fs.mkdtempSync(path.join(os.tmpdir(), 'geldmacher-design-failed-download-'));
+  t.after(() => {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(cache, { recursive: true, force: true });
+  });
+  const offline = path.join(cache, 'offline.mjs');
+  fs.writeFileSync(offline, "globalThis.fetch = async () => { throw new TypeError('fetch failed'); };\n");
+  const env = { ...process.env, NODE_OPTIONS: `--import ${pathToFileURL(offline).href}`, GELDMACHER_DESIGN_ENGINE_CACHE_DIR: path.join(cache, 'engine') };
+  let lockPath;
+  const edit = async () => {
+    const result = evaluatePluginHook({
+      event: event(root, 'src/Clean.jsx', '<main>Hello</main>'),
+      pluginRoot,
+      env,
+      backgroundDownload(...args) {
+        const download = startBackgroundEngineDownload(...args);
+        lockPath = download.lockPath;
+        return download;
+      },
+    });
+    for (let attempt = 0; fs.existsSync(lockPath) && attempt < 400; attempt += 1) await delay(25);
+    assert.equal(fs.existsSync(lockPath), false, 'the failed download must release its lock');
+    assert.equal(result.payload.permission, 'allow');
+    return result.payload.agent_message;
+  };
+
+  assert.doesNotMatch(await edit(), /previous background download failed/);
+  assert.match(await edit(), /started downloading.*previous background download failed: Failed to download Impeccable engine.*fetch failed.*Check network access/);
 });
 
 test('non-UI files are unaffected', (t) => {

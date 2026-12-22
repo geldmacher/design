@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inspectEngineCache, startBackgroundEngineDownload } from '../src/impeccable-engine.mjs';
+import { describeBackgroundDownload, inspectEngineCache, startBackgroundEngineDownload } from '../src/impeccable-engine.mjs';
 import { runBundledImpeccable } from '../src/impeccable-runtime.mjs';
 import { detectProjectConflicts, projectRootFromEvent, readHookActivation } from '../src/project-state.mjs';
 
@@ -63,9 +63,8 @@ export function evaluateCodexPluginHook({
       if (cache.state === 'missing') {
         const bg = backgroundDownload(resolvedPluginRoot, { env });
         if (!bg.ready) {
-          const verb = bg.inProgress ? 'is still downloading' : 'started downloading';
           return result(
-            contextPayload(event, `Impeccable engine ${bg.engineTag} (${bg.platform}) ${verb} in the background to ${bg.cacheDir}; edit retained.`),
+            contextPayload(event, describeBackgroundDownload(bg, 'edit retained')),
             true,
           );
         }

@@ -11,6 +11,7 @@ const MAX_REDIRECTS = 5;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const CONCURRENT_RENAME_ERRORS = new Set(['EPERM', 'EACCES', 'EBUSY', 'EEXIST']);
 const CACHE_LOCK_FILENAME = '.download.lock';
+const CACHE_ERROR_FILENAME = '.download.error';
 const LOCK_STARTUP_GRACE_MS = 5_000;
 const LOCK_STALE_GRACE_MS = 30_000;
 
@@ -565,6 +566,26 @@ function releaseLockIfOwned(lockPath, token) {
   } catch { /* ignore cleanup errors */ }
 }
 
+// The detached download has no visible output. Its failure is kept beside the
+// lock and reported once by the next caller, which also retries.
+function takePreviousDownloadError(platformDir) {
+  const errorPath = path.join(platformDir, CACHE_ERROR_FILENAME);
+  try {
+    if (!fs.lstatSync(errorPath).isFile()) return null;
+    const message = fs.readFileSync(errorPath, 'utf8').trim();
+    fs.rmSync(errorPath, { force: true });
+    return message || null;
+  } catch {
+    return null;
+  }
+}
+
+export function describeBackgroundDownload(download, outcome) {
+  const verb = download.inProgress ? 'is still downloading' : 'started downloading';
+  const failure = download.previousError ? ` The previous background download failed: ${download.previousError}` : '';
+  return `Impeccable engine ${download.engineTag} (${download.platform}) ${verb} in the background to ${download.cacheDir}; ${outcome}.${failure}`;
+}
+
 export function startBackgroundEngineDownload(root, {
   platform = process.platform,
   arch = process.arch,
@@ -643,6 +664,7 @@ export function startBackgroundEngineDownload(root, {
     fs.closeSync(fd);
   }
 
+  const previousError = takePreviousDownloadError(platformDir);
   const realRoot = fs.realpathSync(root);
   const helper = fileURLToPath(import.meta.url);
   try {
@@ -663,6 +685,7 @@ export function startBackgroundEngineDownload(root, {
       inProgress: false,
       ready: false,
       pid: child?.pid ?? null,
+      previousError,
       lockPath,
       cacheDir: base,
       engineVersion: pin.engine.version,
@@ -811,7 +834,9 @@ if (isDirectExecution) {
     } catch { /* ignore lock update failures */ }
     downloadAndInstallEngine({ root, platform, arch, cacheRoot, timeoutMs })
       .catch((error) => {
-        process.stderr.write(`${error.message}\n`);
+        try {
+          fs.writeFileSync(path.join(path.dirname(lockPath), CACHE_ERROR_FILENAME), `${error.message}\n`, { flag: 'wx', mode: 0o600 });
+        } catch { /* the next caller retries even without a recorded reason */ }
         process.exitCode = 1;
       })
       .finally(() => {
