@@ -1,6 +1,6 @@
-import { enginePlatforms, resolveEngine, engineRelativePath } from '../src/impeccable-engine.mjs';
+import { enginePlatforms, readEnginePin } from '../src/impeccable-engine.mjs';
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -168,14 +168,24 @@ test("deterministic target allowlists isolate the portable package and native ad
     assert.doesNotMatch(planReview, /subagents are available/);
     assert.match(planReview, /Never submit the page or write a receipt on the user's behalf/);
 
+    const directorySize = (dir) => {
+      let bytes = 0;
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        bytes += entry.isDirectory() ? directorySize(full) : statSync(full).size;
+      }
+      return bytes;
+    };
     for (const host of ['agent-plugin', 'cursor', 'codex', 'opencode']) {
       const target = first[host].path;
       assert.deepEqual(JSON.parse(readFileSync(join(target, 'licenses/impeccable-pin.json'))), impeccablePin);
+      const targetPin = readEnginePin(target);
+      assert.equal(targetPin.engine.version, impeccablePin.engine.version);
       for (const platform of enginePlatforms) {
-        const [os, arch] = platform.split('-');
-        assert.equal(resolveEngine(target, { platform: os === 'windows' ? 'win32' : os, arch }).engineVersion, impeccablePin.engine.version);
-        assert.deepEqual(readFileSync(join(target, engineRelativePath(platform))), readFileSync(join(repositoryRoot, engineRelativePath(platform))));
+        assert.deepEqual(targetPin.engine.assets[platform], impeccablePin.engine.assets[platform]);
       }
+      assert.equal(existsSync(join(target, 'skills/impeccable/scripts/bin')), false);
+      assert.ok(directorySize(target) < 10 * 1024 * 1024, `${host} target exceeded 10 MiB without bundled binaries`);
       for (const retired of ['context.mjs', 'detect.mjs', 'hook.mjs', 'hook-admin.mjs']) assert.equal(existsSync(join(target, 'skills/impeccable/scripts', retired)), false);
       assert.equal(existsSync(join(target, '.agents/skills/verify-impeccable-engine')), false);
     }

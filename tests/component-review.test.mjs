@@ -5,6 +5,9 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
 import { deflateSync } from 'node:zlib';
+import { resolveEngineCacheRoot } from '../src/impeccable-engine.mjs';
+
+const sharedEngineCache = resolveEngineCacheRoot();
 
 const launcher = path.resolve(import.meta.dirname, '../src/impeccable-launcher.mjs');
 const manifest = '.impeccable/review/components.json';
@@ -35,7 +38,7 @@ function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'design plan review '));
   const cwd = path.join(root, 'project'), home = path.join(root, 'home');
   fs.mkdirSync(path.join(cwd, 'assets/plates'), { recursive: true }); fs.mkdirSync(home);
-  const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, 'codex'), XDG_CONFIG_HOME: path.join(home, 'config'), XDG_CACHE_HOME: path.join(home, 'cache'), XDG_DATA_HOME: path.join(home, 'data'), IMPECCABLE_HOST: 'codex', IMPECCABLE_NO_UPDATE_CHECK: '1', IMPECCABLE_QUESTION_FORCE: '1' };
+  const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, 'codex'), XDG_CONFIG_HOME: path.join(home, 'config'), XDG_CACHE_HOME: path.join(home, 'cache'), XDG_DATA_HOME: path.join(home, 'data'), GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache, IMPECCABLE_HOST: 'codex', IMPECCABLE_NO_UPDATE_CHECK: '1', IMPECCABLE_QUESTION_FORCE: '1' };
   delete env.PLUGIN_ROOT; delete env.CURSOR_PLUGIN_ROOT; delete env.IMPECCABLE_COMPONENT_REVIEW_TOOL; delete env.IMPECCABLE_COMPONENT_REVIEW_SESSIONS; delete env.IMPECCABLE_QUESTION_DISABLED;
   const servers = new Set();
   t.after(async () => {

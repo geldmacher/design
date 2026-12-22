@@ -38,7 +38,7 @@
       "local-world-selection"
     ],
     "patch": "upstream/patches/impeccable-plugin.patch",
-    "patchSha256": "40b9c5780a7a38f062273806743f3f73806673e485611d2ae07e064eb3814fdf",
+    "patchSha256": "a27903a28047c7c5b50abf1e5570f471ff45feea6d0fdf505071a5dd1aaaa026",
     "files": [
       {
         "source": ".cursor/agents/impeccable-asset-producer.md",
@@ -246,7 +246,7 @@
         "source": ".cursor/skills/impeccable/reference/doctor.md",
         "destination": "skills/impeccable/reference/doctor.md",
         "sourceSha256": "d0e546a4f7669c1626ee28b49c2fcd04c6c656d4c81d55f46ffeb15dddbd6425",
-        "vendoredSha256": "f8fb2df1f87159e676f952fc271582ff78795a47c1915808ad2c96ecdc139321",
+        "vendoredSha256": "8253bf69f9e08a1ba70323c14bd7af55f7014bf9a44fd64b5b66b6ccf76ff149",
         "transformations": [
           "plugin-project-maintenance",
           "portable-dual-host-script-paths"
@@ -289,7 +289,7 @@
         "source": ".cursor/skills/impeccable/reference/hooks.md",
         "destination": "skills/impeccable/reference/hooks.md",
         "sourceSha256": "7cb3cc6217afc36c95d454428f6be6515705a39808a4b5bc1c9984dbb635d714",
-        "vendoredSha256": "f7cb94b4dfd81c9c75529b15585ad189abd500fd5b09666b6489e636ebeb4186",
+        "vendoredSha256": "722f31ac8ca0ca20183403bcf592bf6fdcc952c012f9978f65f456783db702f4",
         "transformations": [
           "plugin-project-maintenance",
           "replace-project-hook-installation-with-plugin-hook",
@@ -474,41 +474,6 @@
         ]
       },
       {
-        "source": "https://github.com/pbakaus/impeccable/releases/download/engine-v0.1.51/impeccable-darwin-arm64",
-        "destination": "skills/impeccable/scripts/bin/darwin-arm64/impeccable",
-        "sourceSha256": "4259718ccdbf4152b70dc0fada0e7242479046fc579e5fb3f8f7841db373e1f4",
-        "vendoredSha256": "4259718ccdbf4152b70dc0fada0e7242479046fc579e5fb3f8f7841db373e1f4",
-        "transformations": []
-      },
-      {
-        "source": "https://github.com/pbakaus/impeccable/releases/download/engine-v0.1.51/impeccable-darwin-x64",
-        "destination": "skills/impeccable/scripts/bin/darwin-x64/impeccable",
-        "sourceSha256": "a40aac34a2b8bdfc213b93278bd2301a891729c3514c6f35ab03d855ec505ef2",
-        "vendoredSha256": "a40aac34a2b8bdfc213b93278bd2301a891729c3514c6f35ab03d855ec505ef2",
-        "transformations": []
-      },
-      {
-        "source": "https://github.com/pbakaus/impeccable/releases/download/engine-v0.1.51/impeccable-linux-arm64",
-        "destination": "skills/impeccable/scripts/bin/linux-arm64/impeccable",
-        "sourceSha256": "7e46fd579493d0c9c99af8b86c8efde4dacd423d88597fa4db18847a5bf39177",
-        "vendoredSha256": "7e46fd579493d0c9c99af8b86c8efde4dacd423d88597fa4db18847a5bf39177",
-        "transformations": []
-      },
-      {
-        "source": "https://github.com/pbakaus/impeccable/releases/download/engine-v0.1.51/impeccable-linux-x64",
-        "destination": "skills/impeccable/scripts/bin/linux-x64/impeccable",
-        "sourceSha256": "0354725e3ddf16801514decb27d0a21d41c2451b524608065f07689cfa57c3d8",
-        "vendoredSha256": "0354725e3ddf16801514decb27d0a21d41c2451b524608065f07689cfa57c3d8",
-        "transformations": []
-      },
-      {
-        "source": "https://github.com/pbakaus/impeccable/releases/download/engine-v0.1.51/impeccable-windows-x64.exe",
-        "destination": "skills/impeccable/scripts/bin/windows-x64/impeccable.exe",
-        "sourceSha256": "3a1faf4a05ad96092cc7cbe3c3799cf044802f0d2fd743fc2de14f85c8fe6b1a",
-        "vendoredSha256": "3a1faf4a05ad96092cc7cbe3c3799cf044802f0d2fd743fc2de14f85c8fe6b1a",
-        "transformations": []
-      },
-      {
         "source": ".cursor/skills/impeccable/scripts/command-metadata.json",
         "destination": "skills/impeccable/scripts/command-metadata.json",
         "sourceSha256": "c6dcbeed7f13152205ca022c8f24d08683770835083f0a7325261c1c2d5f215c",
@@ -602,7 +567,7 @@
         "source": ".cursor/skills/impeccable/SKILL.md",
         "destination": "skills/impeccable/SKILL.md",
         "sourceSha256": "50e125b0560839be39cc6aa1b14487a4d6c043c3eed381371fb97be0d4e0e156",
-        "vendoredSha256": "0517cb7c743daead6e80098acbab2be10ade72f7e68e6c106715ed586cf1b4f5",
+        "vendoredSha256": "64b0477b9c3a3ba093c73b47dd5a10840f42288053f782615a472f208b238144",
         "transformations": [
           "agent-skills-frontmatter",
           "scoped-skill-discovery",

@@ -8,7 +8,7 @@ Design helps people ship websites and web apps that feel intentional. Act as a f
 - Preview guided setup writes and check configuration, and wait for confirmation before each. Optional checks remain off until the project explicitly enables them.
 - Use only the canonical project context: `PRODUCT.md`, `DESIGN.md`, and `.impeccable/`. Do not invent a second configuration surface.
 - Keep first-party product surfaces in English.
-- Do not download runtime code, load dynamic remote modules, or imply capabilities the active host does not provide.
+- Do not download unpinned runtime code, load dynamic remote modules, or imply capabilities the active host does not provide. The only permitted runtime binary download is the pinned Impeccable engine asset declared in `upstream/impeccable.pin.json` (packaged as `licenses/impeccable-pin.json`), fetched on demand over HTTPS for the active OS/architecture, verified against its vendored SHA-256 checksum and byte size before atomic installation into the local cache, and failing closed on any mismatch.
 
 ## Architecture
 

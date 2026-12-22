@@ -4,7 +4,7 @@ import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { resolvePluginHost } from './host.mjs';
 import { interceptPluginCommand, projectEngineOutput, rejectBundledAccountCommand, suppressUploadEnablement } from './impeccable-plugin-commands.mjs';
-import { resolveEngine } from './impeccable-engine.mjs';
+import { DEFAULT_DOWNLOAD_TIMEOUT_MS, resolveEngine } from './impeccable-engine.mjs';
 import { runWithoutStandaloneHookConsent } from './hook-config.mjs';
 
 const ENGINE_COMMANDS = Object.freeze({ detect: 'detect', 'cursor-hook': 'hook-before-edit', 'codex-hook': 'hook' });
@@ -43,7 +43,7 @@ export function impeccableRuntimeEnvironment(host, pluginRoot, env = process.env
     // Engine 0.1.51 refuses silent open-rule fallback for signed-in Pro users
     // whose Pro build is not installed yet, and would otherwise dispatch to
     // downloaded Pro binaries outside this package. Design runs only its
-    // verified in-package open engine.
+    // pinned, SHA-256-verified open engine binary.
     IMPECCABLE_PRO: 'off',
     IMPECCABLE_PROVIDER_ID: resolvedHost,
     IMPECCABLE_SKILL_DIR: path.join(pluginRoot, 'skills/impeccable'),
@@ -95,7 +95,11 @@ export function runBundledImpeccable({
   }
   let noticeCache;
   try {
-    const runtime = resolveEngine(pluginRoot);
+    const runtimeEnv = { ...env, ...extraEnv };
+    const downloadTimeoutMs = Number.isFinite(timeout) && timeout > 0
+      ? Math.max(250, Math.min(timeout > 1000 ? timeout - 500 : timeout, DEFAULT_DOWNLOAD_TIMEOUT_MS))
+      : DEFAULT_DOWNLOAD_TIMEOUT_MS;
+    const runtime = resolveEngine(pluginRoot, { env: runtimeEnv, downloadTimeoutMs });
     if (!verb) throw new Error(`Unknown engine command: ${scriptId}`);
     const resolvedHost = resolvePluginHost(host, pluginRoot, env);
     if (verb === 'context') noticeCache = fs.mkdtempSync(path.join(os.tmpdir(), 'design-context-'));
@@ -126,7 +130,8 @@ export function runBundledImpeccable({
         scriptId,
         engineVersion: runtime.engineVersion,
         platform: runtime.platform,
-        relativeScript: runtime.relativeScript,
+        cachePath: runtime.cacheRelative,
+        file: runtime.file,
         pluginRoot: runtime.pluginRoot,
       },
     };

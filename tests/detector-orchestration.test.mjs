@@ -1,4 +1,4 @@
-import { resolveEngine, engineRelativePath } from '../src/impeccable-engine.mjs';
+import { engineCacheRelativePath, resolveEngine, resolveEngineCacheRoot } from '../src/impeccable-engine.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -42,10 +42,11 @@ function findingFixture() {
   return '<style>.card { border-left: 4px solid #7c3aed; border-radius: 16px; }</style><div class="card">Hello</div>\n';
 }
 
-test('runtime facade resolves only physical bundled scripts and sets one explicit host', (t) => {
+test('runtime facade resolves only verified cached engines outside plugin root and sets one explicit host', (t) => {
   const resolved = resolveEngine(pluginRoot);
-  assert.equal(resolved.relativeScript, engineRelativePath(resolved.platform));
-  assert.ok(resolved.file.startsWith(`${fs.realpathSync(pluginRoot)}${path.sep}`));
+  assert.equal(resolved.cacheRelative, engineCacheRelativePath(impeccablePin.engine.tag, resolved.platform));
+  assert.ok(resolved.file.startsWith(`${fs.realpathSync(resolveEngineCacheRoot())}${path.sep}`));
+  assert.equal(resolved.file.startsWith(`${fs.realpathSync(pluginRoot)}${path.sep}`), false);
 
   const codexEnv = impeccableRuntimeEnvironment('codex', pluginRoot, {
     CURSOR_PLUGIN_ROOT: '/stale-cursor',
@@ -89,11 +90,15 @@ test('runtime facade resolves only physical bundled scripts and sets one explici
   const fakeRoot = temporaryProject(t);
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'geldmacher-design-runtime-outside-'));
   t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
-  fs.mkdirSync(path.join(outside, 'impeccable', 'scripts'), { recursive: true });
-  write(fakeRoot, 'upstream/impeccable.pin.json', JSON.stringify(impeccablePin));
-  fs.mkdirSync(path.join(fakeRoot, 'skills'), { recursive: true });
-  fs.symlinkSync(path.join(outside, 'impeccable'), path.join(fakeRoot, 'skills', 'impeccable'));
-  assert.throws(() => resolveEngine(fakeRoot), /crosses a symlink/);
+  write(outside, 'upstream/impeccable.pin.json', JSON.stringify(impeccablePin));
+  fs.symlinkSync(path.join(outside, 'upstream'), path.join(fakeRoot, 'upstream'), 'dir');
+  assert.throws(() => resolveEngine(fakeRoot, { allowDownload: false }), /crosses a symlink/);
+
+  const symlinkCache = fs.mkdtempSync(path.join(os.tmpdir(), 'geldmacher-design-cache-symlink-'));
+  t.after(() => fs.rmSync(symlinkCache, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(outside, 'tag-dir'), { recursive: true });
+  fs.symlinkSync(path.join(outside, 'tag-dir'), path.join(symlinkCache, impeccablePin.engine.tag), 'dir');
+  assert.throws(() => resolveEngine(pluginRoot, { cacheRoot: symlinkCache, allowDownload: false }), /crosses a symlink/);
 });
 
 test('design detect reports no findings, primary findings, advisory-only findings, and exact provenance', (t) => {

@@ -1,10 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import os from 'node:os';
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { enginePlatforms, resolveEngine, validateEngine } from '../src/impeccable-engine.mjs';
+import {
+  downloadAndInstallEngine,
+  engineCachePath,
+  engineCacheRelativePath,
+  enginePlatformKey,
+  enginePlatforms,
+  ensureEngine,
+  readEnginePin,
+  resolveEngine,
+  resolveEngineCacheRoot,
+  validateEngine,
+} from '../src/impeccable-engine.mjs';
 import { runBundledImpeccable, impeccableRuntimeEnvironment } from '../src/impeccable-runtime.mjs';
 import { ACCOUNT_COMMAND_REFUSAL, LOCAL_ONLY_SAVE_NOTE, projectEngineOutput, projectFindings, suppressUploadEnablement } from '../src/impeccable-plugin-commands.mjs';
 import { evaluatePluginHook } from '../hooks/impeccable-plugin-hook.mjs';
@@ -12,6 +25,7 @@ import { evaluateCodexPluginHook } from '../hooks/impeccable-codex-hook.mjs';
 
 const pluginRoot = path.resolve(import.meta.dirname, '..');
 const pin = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'upstream/impeccable.pin.json')));
+const sharedEngineCache = resolveEngineCacheRoot();
 function scratch(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'design engine '));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -41,41 +55,297 @@ test('windows launcher resolves node from PATH and not the working directory', (
   assert.doesNotMatch(overlay, /^node /m);
 });
 
-test('all five immutable engine assets resolve and reject unsupported platforms', () => {
+test('pinned engine provenance, cache path resolution across OS conventions, and unsupported platforms', () => {
+  const verifiedPin = readEnginePin(pluginRoot);
+  assert.equal(verifiedPin.engine.version, pin.engine.version);
   for (const key of enginePlatforms) {
-    const [platform, arch] = key.split('-');
-    const result = resolveEngine(pluginRoot, { platform: platform === 'windows' ? 'win32' : platform, arch });
-    assert.equal(result.platform, key);
-    assert.equal(result.engineVersion, pin.engine.version);
+    assert.ok(verifiedPin.engine.assets[key]);
   }
-  assert.throws(() => resolveEngine(pluginRoot, { platform: 'freebsd', arch: 'x64' }), /Unsupported/);
+  assert.throws(() => resolveEngine(pluginRoot, { platform: 'freebsd', arch: 'x64', allowDownload: false }), /Unsupported Impeccable engine platform: freebsd-x64/);
   const broken = structuredClone(pin.engine);
   delete broken.assets['linux-arm64'];
   assert.throws(() => validateEngine(broken), /matrix/);
+
+  // Explicit override takes precedence on every platform and rejects relative or NUL paths.
+  assert.equal(
+    resolveEngineCacheRoot({ platform: 'linux', env: { GELDMACHER_DESIGN_ENGINE_CACHE_DIR: '/custom/cache', XDG_CACHE_HOME: '/xdg' } }),
+    '/custom/cache',
+  );
+  assert.equal(
+    resolveEngineCacheRoot({ platform: 'win32', env: { GELDMACHER_DESIGN_ENGINE_CACHE_DIR: 'C:\\custom\\cache', LOCALAPPDATA: 'C:\\Users\\dev\\AppData\\Local' } }),
+    'C:\\custom\\cache',
+  );
+  assert.throws(() => resolveEngineCacheRoot({ platform: 'linux', env: { GELDMACHER_DESIGN_ENGINE_CACHE_DIR: 'relative/cache' } }), /absolute path/);
+  assert.throws(() => resolveEngineCacheRoot({ platform: 'linux', env: { GELDMACHER_DESIGN_ENGINE_CACHE_DIR: '/bad\0path' } }), /absolute path/);
+
+  // OS and XDG conventions.
+  assert.equal(
+    resolveEngineCacheRoot({ platform: 'linux', env: { XDG_CACHE_HOME: '/tmp/xdg', HOME: '/home/dev' } }),
+    '/tmp/xdg/geldmacher-design/impeccable-engine',
+  );
+  assert.equal(
+    resolveEngineCacheRoot({ platform: 'linux', env: { HOME: '/home/dev' } }),
+    '/home/dev/.cache/geldmacher-design/impeccable-engine',
+  );
+  assert.equal(
+    resolveEngineCacheRoot({ platform: 'darwin', env: { HOME: '/Users/dev' } }),
+    '/Users/dev/Library/Caches/geldmacher-design/impeccable-engine',
+  );
+  assert.equal(
+    resolveEngineCacheRoot({ platform: 'darwin', env: { XDG_CACHE_HOME: '/Users/dev/.xdg', HOME: '/Users/dev' } }),
+    '/Users/dev/.xdg/geldmacher-design/impeccable-engine',
+  );
+  assert.equal(
+    resolveEngineCacheRoot({ platform: 'win32', env: { LOCALAPPDATA: 'C:\\Users\\dev\\AppData\\Local', USERPROFILE: 'C:\\Users\\dev' } }),
+    'C:\\Users\\dev\\AppData\\Local\\geldmacher-design\\Cache\\impeccable-engine',
+  );
+  assert.equal(
+    resolveEngineCacheRoot({ platform: 'win32', env: { USERPROFILE: 'C:\\Users\\dev' } }),
+    'C:\\Users\\dev\\AppData\\Local\\geldmacher-design\\Cache\\impeccable-engine',
+  );
+
+  // Windows .exe binary naming and cache layout.
+  const winPath = engineCachePath(pluginRoot, {
+    platform: 'win32',
+    arch: 'x64',
+    env: { LOCALAPPDATA: 'C:\\Users\\dev\\AppData\\Local' },
+  });
+  assert.equal(winPath, `C:\\Users\\dev\\AppData\\Local\\geldmacher-design\\Cache\\impeccable-engine\\${pin.engine.tag}\\windows-x64\\impeccable.exe`);
 });
 
-test('missing, modified, non-executable and symlinked engine files never start', (t) => {
+function syntheticPluginWithAsset(t, platformKey, bytes) {
   const root = scratch(t);
-  write(root, 'upstream/impeccable.pin.json', JSON.stringify(pin));
-  assert.throws(() => resolveEngine(root), /ENOENT/);
-  const native = resolveEngine(pluginRoot);
-  const file = write(root, native.relativeScript, 'modified');
-  assert.throws(() => resolveEngine(root), /hash or size/);
-  fs.copyFileSync(native.file, file);
+  const customPin = structuredClone(pin);
+  customPin.engine.assets[platformKey] = {
+    ...customPin.engine.assets[platformKey],
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+    size: bytes.length,
+  };
+  write(root, 'upstream/impeccable.pin.json', JSON.stringify(customPin));
+  return { root, customPin, asset: customPin.engine.assets[platformKey] };
+}
+
+test('on-demand download verifies SHA-256 over HTTPS redirects, installs atomically, and reuses cache offline', async (t) => {
+  const key = enginePlatformKey();
+  const payload = Buffer.from('#!/bin/sh\necho "impeccable-engine synthetic"\n');
+  const { root, customPin, asset } = syntheticPluginWithAsset(t, key, payload);
+  const cacheRoot = path.join(scratch(t), 'cache');
+  const requested = [];
+
+  const fetchImpl = async (url, init) => {
+    requested.push({ url, redirect: init.redirect, ua: init.headers?.['User-Agent'] });
+    if (url === asset.url) {
+      return new Response(null, { status: 302, headers: { location: 'https://objects.githubusercontent.com/pinned-binary' } });
+    }
+    assert.equal(url, 'https://objects.githubusercontent.com/pinned-binary');
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(payload.subarray(0, 12));
+        controller.enqueue(payload.subarray(12));
+        controller.close();
+      },
+    });
+    return new Response(stream, { status: 200, headers: { 'content-length': String(payload.length) } });
+  };
+
+  const first = await ensureEngine(root, { cacheRoot, fetchImpl });
+  assert.equal(first.downloaded, true);
+  assert.equal(first.platform, key);
+  assert.equal(first.engineVersion, customPin.engine.version);
+  assert.equal(first.cacheRelative, engineCacheRelativePath(customPin.engine.tag, key));
+  assert.equal(requested.length, 2);
+  assert.equal(requested[0].redirect, 'manual');
+  assert.deepEqual(fs.readFileSync(first.file), payload);
   if (process.platform !== 'win32') {
-    fs.chmodSync(file, 0o644);
-    assert.throws(() => resolveEngine(root), /not executable/);
+    assert.ok(fs.statSync(first.file).mode & 0o111, 'installed POSIX engine must be executable');
   }
-  fs.rmSync(file);
-  fs.symlinkSync(native.file, file);
-  assert.throws(() => resolveEngine(root), /symlink/);
+  const leftoverTmp = fs.readdirSync(path.dirname(first.file)).filter((name) => name.endsWith('.tmp'));
+  assert.deepEqual(leftoverTmp, []);
+
+  // Second call hits cache with zero network access.
+  const second = await ensureEngine(root, {
+    cacheRoot,
+    fetchImpl: async () => { throw new Error('network must not be called on cache hit'); },
+  });
+  assert.equal(second.downloaded, false);
+  assert.equal(second.file, first.file);
+
+  // Windows .exe target installs under windows-x64/impeccable.exe.
+  const winPayload = Buffer.from('MZ-synthetic-windows-engine');
+  const winFixture = syntheticPluginWithAsset(t, 'windows-x64', winPayload);
+  const winCache = path.join(scratch(t), 'win-cache');
+  const winResult = await downloadAndInstallEngine({
+    root: winFixture.root,
+    platform: 'win32',
+    arch: 'x64',
+    cacheRoot: winCache,
+    fetchImpl: async () => new Response(winPayload, { status: 200, headers: { 'content-length': String(winPayload.length) } }),
+  });
+  assert.equal(path.basename(winResult.file), 'impeccable.exe');
+  assert.deepEqual(fs.readFileSync(winResult.file), winPayload);
+});
+
+test('concurrent on-demand downloads over real HTTP streaming converge atomically without corruption', async (t) => {
+  const key = enginePlatformKey();
+  const payload = Buffer.alloc(64 * 1024, 0x42);
+  const { root, asset } = syntheticPluginWithAsset(t, key, payload);
+  const cacheRoot = path.join(scratch(t), 'concurrent-cache');
+  let requests = 0;
+
+  const server = http.createServer((req, res) => {
+    requests += 1;
+    res.writeHead(200, { 'content-length': String(payload.length) });
+    res.write(payload.subarray(0, 16 * 1024));
+    setTimeout(() => {
+      res.end(payload.subarray(16 * 1024));
+    }, 25);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const { port } = server.address();
+
+  const fetchImpl = (url, init) => {
+    assert.equal(url, asset.url);
+    return fetch(`http://127.0.0.1:${port}/asset`, init);
+  };
+
+  const results = await Promise.all(
+    Array.from({ length: 4 }, () => ensureEngine(root, { cacheRoot, fetchImpl })),
+  );
+  assert.ok(requests >= 1);
+  const expectedFile = results[0].file;
+  for (const item of results) {
+    assert.equal(item.file, expectedFile);
+    assert.deepEqual(fs.readFileSync(item.file), payload);
+  }
+  const filesInDir = fs.readdirSync(path.dirname(expectedFile));
+  assert.deepEqual(filesInDir, [path.basename(expectedFile)]);
+});
+
+test('on-demand download and cache fail closed on checksum, size, HTTP, offline, timeout, redirect, permission, and symlink errors', async (t) => {
+  const key = enginePlatformKey();
+  const payload = Buffer.from('expected-engine-binary-content');
+  const { root, customPin, asset } = syntheticPluginWithAsset(t, key, payload);
+
+  // Cold cache with automatic download disabled.
+  const emptyCache = path.join(scratch(t), 'empty');
+  assert.throws(() => resolveEngine(root, { cacheRoot: emptyCache, allowDownload: false }), /not cached/);
+
+  // SHA-256 mismatch (same length, wrong bytes) fails closed and leaves no temp or final file.
+  const badHashCache = path.join(scratch(t), 'bad-hash');
+  const wrongBytes = Buffer.from('X'.repeat(payload.length));
+  await assert.rejects(
+    ensureEngine(root, { cacheRoot: badHashCache, fetchImpl: async () => new Response(wrongBytes, { status: 200 }) }),
+    /SHA-256 mismatch/,
+  );
+  assert.equal(fs.existsSync(path.join(badHashCache, engineCacheRelativePath(customPin.engine.tag, key))), false);
+  const badHashDir = path.join(badHashCache, customPin.engine.tag, key);
+  assert.deepEqual(fs.existsSync(badHashDir) ? fs.readdirSync(badHashDir) : [], []);
+
+  // Oversized stream aborts without installing.
+  const oversizeCache = path.join(scratch(t), 'oversize');
+  const tooBig = Buffer.from('Z'.repeat(payload.length + 10));
+  await assert.rejects(
+    ensureEngine(root, { cacheRoot: oversizeCache, fetchImpl: async () => new Response(tooBig, { status: 200 }) }),
+    /exceeded expected size/,
+  );
+  assert.equal(fs.existsSync(path.join(oversizeCache, engineCacheRelativePath(customPin.engine.tag, key))), false);
+
+  // Truncated body fails closed.
+  const shortCache = path.join(scratch(t), 'short');
+  await assert.rejects(
+    ensureEngine(root, { cacheRoot: shortCache, fetchImpl: async () => new Response(payload.subarray(0, 4), { status: 200 }) }),
+    /size mismatch/,
+  );
+
+  // Mismatched Content-Length header rejects immediately.
+  const badLengthCache = path.join(scratch(t), 'bad-length');
+  await assert.rejects(
+    ensureEngine(root, {
+      cacheRoot: badLengthCache,
+      fetchImpl: async () => new Response(payload, { status: 200, headers: { 'content-length': '999999' } }),
+    }),
+    /size mismatch/,
+  );
+
+  // HTTP 404 surfaces actionable error with URL and status.
+  await assert.rejects(
+    ensureEngine(root, {
+      cacheRoot: path.join(scratch(t), 'http-404'),
+      fetchImpl: async () => new Response('not found', { status: 404, statusText: 'Not Found' }),
+    }),
+    new RegExp(`HTTP 404.*${key}|${key}.*HTTP 404`),
+  );
+
+  // Non-HTTPS redirect downgrade is refused.
+  await assert.rejects(
+    ensureEngine(root, {
+      cacheRoot: path.join(scratch(t), 'downgrade'),
+      fetchImpl: async () => new Response(null, { status: 302, headers: { location: 'http://insecure.example/binary' } }),
+    }),
+    /non-HTTPS/,
+  );
+
+  // Too many redirects fail closed.
+  await assert.rejects(
+    ensureEngine(root, {
+      cacheRoot: path.join(scratch(t), 'redirect-loop'),
+      fetchImpl: async () => new Response(null, { status: 302, headers: { location: asset.url } }),
+    }),
+    /Too many redirects/,
+  );
+
+  // Offline / network failure surfaces actionable error.
+  await assert.rejects(
+    ensureEngine(root, {
+      cacheRoot: path.join(scratch(t), 'offline'),
+      fetchImpl: async () => { throw new TypeError('fetch failed'); },
+    }),
+    /Failed to download Impeccable engine.*fetch failed.*Check network access/,
+  );
+
+  // Timeout surfaces actionable timeout error.
+  await assert.rejects(
+    ensureEngine(root, {
+      cacheRoot: path.join(scratch(t), 'timeout'),
+      timeoutMs: 50,
+      fetchImpl: (_url, { signal }) => new Promise((_resolve, reject) => {
+        const keepAlive = setTimeout(() => reject(new Error('timeout did not fire')), 5000);
+        signal.addEventListener('abort', () => {
+          clearTimeout(keepAlive);
+          reject(signal.reason);
+        }, { once: true });
+      }),
+    }),
+    /Timed out/,
+  );
+
+  // Existing tampered, non-executable, and symlinked cached binaries fail closed without downloading.
+  const tamperedCache = path.join(scratch(t), 'tampered');
+  const cachedFile = write(tamperedCache, engineCacheRelativePath(customPin.engine.tag, key), 'modified');
+  assert.throws(() => resolveEngine(root, { cacheRoot: tamperedCache }), /SHA-256 or size/);
+
+  fs.writeFileSync(cachedFile, payload);
+  if (process.platform !== 'win32') {
+    fs.chmodSync(cachedFile, 0o644);
+    assert.throws(() => resolveEngine(root, { cacheRoot: tamperedCache }), /not executable/);
+  }
+  const outsideTarget = write(scratch(t), 'outside-bin', payload);
+  fs.rmSync(cachedFile);
+  fs.symlinkSync(outsideTarget, cachedFile);
+  assert.throws(() => resolveEngine(root, { cacheRoot: tamperedCache }), /symlink/);
+
+  // Symlinked cache root fails closed.
+  const symlinkRoot = path.join(scratch(t), 'link-cache');
+  fs.symlinkSync(scratch(t), symlinkRoot, 'dir');
+  assert.throws(() => resolveEngine(root, { cacheRoot: symlinkRoot, allowDownload: false }), /symlink/);
 });
 
 test('runtime overrides cannot replace binary, provider, skill root, update policy or cache destination', (t) => {
   const cwd = scratch(t);
   let observed;
   const result = runBundledImpeccable({ pluginRoot, cwd, host: 'codex', command: 'engine-probe',
-    env: { IMPECCABLE_BIN: '/outside/engine', IMPECCABLE_PROVIDER_ID: 'cursor', IMPECCABLE_SKILL_DIR: '/outside', IMPECCABLE_NO_UPDATE_CHECK: '0', IMPECCABLE_NO_TELEMETRY: '0', IMPECCABLE_NO_TASTE: '0', IMPECCABLE_NO_SIGN_IN_OFFER: '0', IMPECCABLE_PRO: 'on', IMPECCABLE_CACHE_ROOT: '/outside' },
+    env: { GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache, IMPECCABLE_BIN: '/outside/engine', IMPECCABLE_PROVIDER_ID: 'cursor', IMPECCABLE_SKILL_DIR: '/outside', IMPECCABLE_NO_UPDATE_CHECK: '0', IMPECCABLE_NO_TELEMETRY: '0', IMPECCABLE_NO_TASTE: '0', IMPECCABLE_NO_SIGN_IN_OFFER: '0', IMPECCABLE_PRO: 'on', IMPECCABLE_CACHE_ROOT: '/outside' },
     extraEnv: { IMPECCABLE_NO_ENGINE_CONSOLIDATION: '', IMPECCABLE_NO_PATH_PROBE: '0' },
     spawn(file, args, options) { observed = { file, args, options }; return { status: 0, stdout: 'probe', stderr: '' }; } });
   assert.equal(result.status, 0);
@@ -109,6 +379,7 @@ test('status and diagnose leave the user home and standalone engines untouched o
   }
   const env = {
     ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'),
+    GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache,
     IMPECCABLE_HOME: path.join(home, '.impeccable'), PATH: bin,
     IMPECCABLE_UPDATE_CACHE: path.join(home, 'updates.json'),
     IMPECCABLE_NO_ENGINE_CONSOLIDATION: '', IMPECCABLE_NO_PATH_PROBE: '0',
@@ -141,7 +412,7 @@ test('named world commands preserve local design files even with --print', (t) =
   const launcher = path.join(pluginRoot, 'src/impeccable-launcher.mjs');
   for (const args of [[], ['--print']]) {
     const child = spawnSync(process.execPath, [launcher, 'world', 'different', ...args], {
-      cwd, env: { ...process.env, HOME: home, USERPROFILE: home }, encoding: 'utf8', timeout: 5000,
+      cwd, env: { ...process.env, HOME: home, USERPROFILE: home, GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache }, encoding: 'utf8', timeout: 5000,
     });
     assert.equal(child.status, 1, child.stderr);
     assert.equal(child.stderr, `${ACCOUNT_COMMAND_REFUSAL}\n`);
@@ -155,7 +426,7 @@ test('bundled engine refuses account sign-in and hides its upload commands', (t)
   const launcher = path.join(pluginRoot, 'src/impeccable-launcher.mjs');
   const home = path.join(cwd, 'home');
   fs.mkdirSync(home);
-  const env = { ...process.env, HOME: home, USERPROFILE: home };
+  const env = { ...process.env, HOME: home, USERPROFILE: home, GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache };
   for (const command of ['login', 'health', 'design-refresh', 'design-file-refresh', 'critiques', 'setup', 'pro', 'pro-refresh', 'sign-in-offer-refresh', 'world', 'walkthrough', 'loop', 'taste', 'taste-refresh', 'status', 'switches', 'switches-refresh', 'uploads', 'mcp', 'critique-frames']) {
     const refused = spawnSync(process.execPath, [launcher, command], { cwd, encoding: 'utf8', timeout: 5000, env });
     assert.equal(refused.status, 1, refused.stderr);
@@ -200,7 +471,7 @@ test('account taste cache is not injected and taste refresh is refused', (t) => 
     rules: [{ id: 'corners', text: 'Keep corners square.', direction: 'prefer' }],
   }));
   const launcher = path.join(pluginRoot, 'src/impeccable-launcher.mjs');
-  const env = { ...impeccableRuntimeEnvironment('codex', pluginRoot), HOME: home, USERPROFILE: home, IMPECCABLE_NO_TASTE: '0' };
+  const env = { ...impeccableRuntimeEnvironment('codex', pluginRoot), HOME: home, USERPROFILE: home, GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache, IMPECCABLE_NO_TASTE: '0' };
   const context = spawnSync(process.execPath, [launcher, 'context'], { cwd, encoding: 'utf8', timeout: 10000, env });
   assert.equal(context.status, 0, context.stderr);
   assert.doesNotMatch(context.stdout, /YOUR_TASTE|Keep corners square/);
@@ -233,6 +504,7 @@ test('a telemetry opt-out explains a local save without telling anyone to turn u
     ...impeccableRuntimeEnvironment('codex', pluginRoot),
     HOME: home,
     USERPROFILE: home,
+    GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache,
     IMPECCABLE_CRITIQUE_META: JSON.stringify({
       target: 'pricing',
       title: 'Pricing',
@@ -281,6 +553,7 @@ test('saved report metadata is read from a file and a URL query stays out of it'
     ...impeccableRuntimeEnvironment('codex', pluginRoot),
     HOME: home,
     USERPROFILE: home,
+    GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache,
   };
   delete env.CI;
   delete env.IMPECCABLE_CRITIQUE_META;
@@ -311,7 +584,7 @@ test('native launcher reads canonical context from foreign cwd with spaces and k
   const before = inventory(root);
   const launcher = path.join(pluginRoot, 'src/impeccable-launcher.mjs');
   for (const command of ['context', 'doctor', 'engine-probe']) {
-    const result = spawnSync(process.execPath, [launcher, command], { cwd, encoding: 'utf8', timeout: 10000, env: { ...impeccableRuntimeEnvironment('codex', pluginRoot), HOME: home, USERPROFILE: home, IMPECCABLE_UPDATE_CACHE: path.join(home, 'update.json') } });
+    const result = spawnSync(process.execPath, [launcher, command], { cwd, encoding: 'utf8', timeout: 10000, env: { ...impeccableRuntimeEnvironment('codex', pluginRoot), HOME: home, USERPROFILE: home, GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache, IMPECCABLE_UPDATE_CACHE: path.join(home, 'update.json') } });
     assert.equal(result.status, 0, result.stderr);
     if (command === 'context') assert.match(result.stdout, /PRODUCT.md/);
     if (command === 'doctor') assert.equal(JSON.parse(result.stdout).pluginHook.host, 'codex');
@@ -497,7 +770,7 @@ test('direct ignore aliases through the launcher preserve files outside canonica
   write(cwd, 'PRODUCT.md', '# Keep product');
   write(cwd, 'DESIGN.md', '# Keep design');
   const before = inventory(cwd);
-  const env = { ...impeccableRuntimeEnvironment('codex', pluginRoot), HOME: home, USERPROFILE: home };
+  const env = { ...impeccableRuntimeEnvironment('codex', pluginRoot), HOME: home, USERPROFILE: home, GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache };
   for (const command of ['ignore', 'ignores']) {
     const result = spawnSync(process.execPath, [path.join(pluginRoot, 'src/impeccable-launcher.mjs'), command, 'add-file', `${command}/**`, '--local'], { cwd, env, encoding: 'utf8', timeout: 10000 });
     assert.equal(result.status, 0, result.stderr);

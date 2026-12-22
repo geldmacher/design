@@ -5,6 +5,9 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import YAML from 'yaml';
+import { resolveEngineCacheRoot } from '../src/impeccable-engine.mjs';
+
+const sharedEngineCache = resolveEngineCacheRoot();
 import { buildPluginTargets, createTargetBuildWorkspace, removeTargetBuildWorkspace } from '../scripts/build-plugin-targets.mjs';
 import { root, validateInstalled, excludedImports } from '../scripts/lib/motion-vendor.mjs';
 
@@ -32,7 +35,7 @@ test('Motion packages preserve the free native connection, explicit skill policy
     }
     assert.equal(fs.existsSync(path.join(base, '.agents/skills/update-motion')), false);
     for (const excluded of excludedImports) assert.equal(fs.existsSync(path.join(base, 'skills/motion', excluded)), false);
-    const output = JSON.parse(execFileSync(process.execPath, [path.join(base, 'skills/design/scripts/design-cli.mjs'), '--host', host, 'status', '--json'], { cwd: project, env: { ...process.env, IMPECCABLE_HOST: host, HOME: project, CODEX_HOME: path.join(project, 'codex-home') }, encoding: 'utf8' }));
+    const output = JSON.parse(execFileSync(process.execPath, [path.join(base, 'skills/design/scripts/design-cli.mjs'), '--host', host, 'status', '--json'], { cwd: project, env: { ...process.env, IMPECCABLE_HOST: host, HOME: project, CODEX_HOME: path.join(project, 'codex-home'), GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache }, encoding: 'utf8' }));
     assert.equal(output.motion.commit, pin.commit);
     assert.equal(output.motion.mcp.availability, 'not-checked');
     assert.equal(output.motion.mcp.configuration, host === 'agent-plugin' ? 'not-bundled' : 'bundled');
@@ -40,7 +43,7 @@ test('Motion packages preserve the free native connection, explicit skill policy
     if (host !== 'agent-plugin') {
       const mcp = path.join(base, 'mcp.json');
       const original = fs.readFileSync(mcp);
-      const status = () => JSON.parse(execFileSync(process.execPath, [path.join(base, 'skills/design/scripts/design-cli.mjs'), '--host', host, 'status', '--json'], { cwd: project, env: { ...process.env, IMPECCABLE_HOST: host, HOME: project }, encoding: 'utf8' })).motion.mcp;
+      const status = () => JSON.parse(execFileSync(process.execPath, [path.join(base, 'skills/design/scripts/design-cli.mjs'), '--host', host, 'status', '--json'], { cwd: project, env: { ...process.env, IMPECCABLE_HOST: host, HOME: project, GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache }, encoding: 'utf8' })).motion.mcp;
       try {
         fs.rmSync(mcp);
         assert.equal(status().configuration, 'missing');

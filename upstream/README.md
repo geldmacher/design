@@ -1,6 +1,6 @@
 # Impeccable upstream maintenance
 
-Normal plugin use and `npm run release-check` are offline. They never install, download, or update Impeccable. `upstream/impeccable.pin.json` is the validated source of truth for the approved release and all current provenance projections.
+Repository validation (`npm run validate`), target builds (`npm run build:targets`), and `npm run sync:impeccable` are offline. `upstream/impeccable.pin.json` is the validated source of truth for the approved release, all current provenance projections, and the five pinned native engine assets. Runtime self-update checks are disabled; on first engine invocation for a pinned version, the launcher downloads only the active platform's pinned binary over HTTPS and verifies its exact byte size and SHA-256 checksum before atomic installation into the local cache.
 
 To evaluate the approved pin offline, a maintainer separately obtains its exact tag checkout and `universal.zip`, then runs:
 
@@ -30,10 +30,10 @@ For explicit release detection and the reviewable candidate flow, see [Impeccabl
 
 The complete generated patch and every before/after file hash are release artifacts, not narrative claims.
 
-## Native engine import
+## Native engine provenance and on-demand cache
 
-Skill 4.2.2 uses engine 0.1.3. The schema-2 pin binds the independent engine release tag object, commit and release ID and five verified release assets. The five unmodified binaries live under `skills/impeccable/scripts/bin/` and belong to the existing transactional inventory. Their license is the bundled upstream Apache-2.0 license; exact artifact origins and hashes remain in the pin and lock.
+Skill 4.13.16 uses pinned engine 0.1.51. The schema-2 pin binds the independent engine release tag object, commit, release ID, and all five verified release assets (`darwin-arm64`, `darwin-x64`, `linux-arm64`, `linux-x64`, `windows-x64`). The five binaries are not committed under `skills/impeccable/scripts/bin/` or bundled into plugin packages; instead, the launcher fetches only the active host's matching asset on demand into the OS/XDG local cache after verifying exact byte length and SHA-256 against the vendored pin. Their license remains the bundled upstream Apache-2.0 license; exact artifact origins, sizes, and hashes stay in the pin and `skills/impeccable/scripts/engine-checksums.txt`.
 
-The `native-engine-launcher` transformation replaces the two upstream launchers with the documented first-party overlays. The old Node runtime transformations have been removed. The shared Node integration owns provider identity, local binary selection, plugin-only administration and output contracts. Packaging projects the changed reviewer/plate instructions into inline portable roles and removes the three upstream fixture-reference sentences from loaded live guidance; the technical examples remain documented in the source references. All packages copy the exact pin to `licenses/impeccable-pin.json` and include all five binaries.
+The `native-engine-launcher` transformation replaces the two upstream launchers with the documented first-party overlays. The old Node runtime transformations have been removed. The shared Node integration owns provider identity, pinned binary download and cache verification, plugin-only administration, and output contracts. Packaging projects the changed reviewer/plate instructions into inline portable roles and removes the three upstream fixture-reference sentences from loaded live guidance; the technical examples remain documented in the source references. All packages copy the exact pin to `licenses/impeccable-pin.json` and omit `skills/impeccable/scripts/bin/`.
 
 Use the [maintenance workflow](../docs/impeccable-maintenance.md) and [engine verifier](../.agents/skills/verify-impeccable-engine/SKILL.md). An engine asset or command that cannot be verified blocks preparation. A failed post-apply gate leaves an applied candidate visible for correction.

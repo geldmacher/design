@@ -1,11 +1,11 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { buildPluginTargets, createTargetBuildWorkspace, removeTargetBuildWorkspace } from '../build-plugin-targets.mjs';
-import { resolveEngine, enginePlatforms } from '../../src/impeccable-engine.mjs';
+import { readEnginePin, resolveEngine, enginePlatforms } from '../../src/impeccable-engine.mjs';
 
-export function verifyCandidateRuntime(root, projection, destinations) {
+export function verifyCandidateRuntime(root, projection, destinations, { engineCacheDir } = {}) {
   const scratch = mkdtempSync(join(tmpdir(), 'design-candidate-runtime-'));
   const build = createTargetBuildWorkspace();
   try {
@@ -15,20 +15,36 @@ export function verifyCandidateRuntime(root, projection, destinations) {
       rmSync(join(source, destination), { recursive: true, force: true });
       cpSync(join(projection, destination), join(source, destination), { recursive: true });
     }
+    if (existsSync(join(source, 'skills/impeccable/scripts/bin'))) {
+      throw new Error('Candidate source must not bundle Impeccable binaries in skills/impeccable/scripts/bin.');
+    }
+    const cacheRoot = engineCacheDir || process.env.GELDMACHER_DESIGN_ENGINE_CACHE_DIR || join(scratch, 'engine-cache');
     const targets = buildPluginTargets(build.targets, source);
-    const runtime = resolveEngine(source);
+    const runtime = resolveEngine(source, { cacheRoot });
     for (const required of ['scripts/command-metadata.json', 'reference/hooks.md', 'reference/degraded/finish-reviewer.md']) readFileSync(join(source, 'skills/impeccable', required));
     for (const host of ['agent-plugin', 'cursor', 'codex', 'opencode']) {
       const target = targets[host].path;
+      if (existsSync(join(target, 'skills/impeccable/scripts/bin'))) {
+        throw new Error(`Candidate ${host} target must not bundle Impeccable binaries.`);
+      }
+      const targetPin = readEnginePin(target);
       for (const platform of enginePlatforms) {
-        const [os, arch] = platform.split('-');
-        resolveEngine(target, { platform: os === 'windows' ? 'win32' : os, arch });
+        if (!targetPin.engine.assets[platform]) throw new Error(`Candidate ${host} pin missing asset: ${platform}`);
       }
       const project = join(scratch, `${host} project`);
       const home = join(scratch, `${host} home`);
       mkdirSync(project); mkdirSync(home);
       writeFileSync(join(project, 'Clean.jsx'), 'export default function Clean() { return <main>Hello</main>; }');
-      const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: join(home, 'codex'), XDG_CONFIG_HOME: home, XDG_CACHE_HOME: home, IMPECCABLE_NO_UPDATE_CHECK: '1' };
+      const env = {
+        ...process.env,
+        HOME: home,
+        USERPROFILE: home,
+        CODEX_HOME: join(home, 'codex'),
+        XDG_CONFIG_HOME: home,
+        XDG_CACHE_HOME: home,
+        GELDMACHER_DESIGN_ENGINE_CACHE_DIR: cacheRoot,
+        IMPECCABLE_NO_UPDATE_CHECK: '1',
+      };
       for (const name of ['IMPECCABLE_HOST', 'CURSOR_PLUGIN_ROOT', 'PLUGIN_ROOT', 'IMPECCABLE_STALENESS_CACHE']) delete env[name];
       if (host === 'cursor') env.CURSOR_PLUGIN_ROOT = target;
       if (host === 'codex') env.PLUGIN_ROOT = target;

@@ -5,7 +5,10 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
 import { createEngineOutputStream, projectEngineOutput } from '../src/impeccable-plugin-commands.mjs';
+import { resolveEngineCacheRoot } from '../src/impeccable-engine.mjs';
 import { buildPluginTargets, createTargetBuildWorkspace, removeTargetBuildWorkspace } from '../scripts/build-plugin-targets.mjs';
+
+const sharedEngineCache = resolveEngineCacheRoot();
 
 const liveRole = 'Delegate the source edits to the impeccable_manual_edit_applier subagent when available (pass cwd, scripts path, event id, page URL, chunk/deadline, batch, evidencePath); it must not poll or reply.';
 const product = '# Product\nUsers spawn subagents. Example: `$impeccable critique`.\nOverview 🧭 "quoted" \\ path\r\n';
@@ -103,7 +106,7 @@ test('all packaged launchers preserve real live and generate boot context', { ti
       previewChild.stdout.on('data', chunk => { output += chunk; if (output.includes('\n')) { clearTimeout(timer); resolve(JSON.parse(output).url); } });
       preview.closed.then(() => { clearTimeout(timer); reject(new Error(`preview closed: ${error}`)); });
     });
-    const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, 'codex'), XDG_CONFIG_HOME: path.join(home, 'config'), XDG_CACHE_HOME: path.join(home, 'cache'), XDG_DATA_HOME: path.join(home, 'data'), IMPECCABLE_HOST: host,
+    const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, 'codex'), XDG_CONFIG_HOME: path.join(home, 'config'), XDG_CACHE_HOME: path.join(home, 'cache'), XDG_DATA_HOME: path.join(home, 'data'), GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache, IMPECCABLE_HOST: host,
       IMPECCABLE_NO_UPDATE_CHECK: '1', IMPECCABLE_UPDATE_CACHE: path.join(home, 'update.json'), IMPECCABLE_DEV_URL_CANDIDATES: devUrl };
     delete env.PLUGIN_ROOT; delete env.CURSOR_PLUGIN_ROOT;
     const launcher = path.join(targets[host].path, 'skills/impeccable/scripts', process.platform === 'win32' ? 'impeccable.cmd' : 'impeccable');

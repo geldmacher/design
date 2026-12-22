@@ -839,6 +839,9 @@ export function buildPluginTargets(outputRoot, sourceRoot = defaultRoot) {
   for (const host of ["agent-plugin", "cursor", "codex", "opencode"]) {
     const destination = join(output, host, plugin);
     for (const item of allowed[host]) copyAllowed(destination, item, projectRoot);
+    if (existsSync(join(destination, "skills/impeccable/scripts/bin"))) {
+      throw new Error(`Packaged ${host} target must not bundle Impeccable binaries.`);
+    }
     projectSelfContainedReferences(destination);
     if (host === "agent-plugin") {
       copyRegular(join(projectRoot, "manifests", "agent-plugin.json"), join(destination, "plugin.json"), projectRoot);

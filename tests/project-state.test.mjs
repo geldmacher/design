@@ -7,6 +7,9 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readProjectContext } from '../src/project-context.mjs';
 import { detectProjectConflicts, diagnoseProject, inspectProject, setProjectHook, setupProject } from '../src/project-state.mjs';
+import { resolveEngineCacheRoot } from '../src/impeccable-engine.mjs';
+
+const sharedEngineCache = resolveEngineCacheRoot();
 
 function project() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'geldmacher-design-project-'));
@@ -21,7 +24,7 @@ function fixture(t) {
   const write = (relative, value) => { const file = path.join(cwd, relative); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, value); };
   const run = (host, args, directory = cwd) => {
     const child = spawnSync(process.execPath, [cli, '--host', host, ...args, '--json'], { cwd: directory, encoding: 'utf8', timeout: 15000,
-      env: { ...process.env, HOME: home, USERPROFILE: home, IMPECCABLE_UPDATE_CACHE: path.join(home, 'updates.json') } });
+      env: { ...process.env, HOME: home, USERPROFILE: home, GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache, IMPECCABLE_UPDATE_CACHE: path.join(home, 'updates.json') } });
     assert.equal(child.status, 0, child.stderr);
     const result = JSON.parse(child.stdout);
     if (args.includes('--compact')) assert.equal(child.stdout, JSON.stringify(result) + '\n');
@@ -106,7 +109,7 @@ test('one app diagnosis can serve targets with distinct or absent surface briefs
     const child = spawnSync(process.execPath, [launcher, ...args], {
       cwd: f.cwd, encoding: 'utf8', timeout: 10000,
       env: { ...process.env, HOME: f.home, USERPROFILE: f.home, CODEX_HOME: f.home,
-        XDG_CONFIG_HOME: f.home, XDG_CACHE_HOME: f.home, IMPECCABLE_HOST: 'codex',
+        XDG_CONFIG_HOME: f.home, XDG_CACHE_HOME: f.home, GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache, IMPECCABLE_HOST: 'codex',
         IMPECCABLE_NO_UPDATE_CHECK: '1', IMPECCABLE_UPDATE_CACHE: path.join(f.home, 'updates.json') },
     });
     assert.equal(child.status, 0, child.stderr || child.stdout);
@@ -215,7 +218,7 @@ test('CLI preserves partial doctor evidence without losing the resolved app or a
       });`;
     const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
       cwd: f.cwd, encoding: 'utf8', timeout: 15000,
-      env: { ...process.env, HOME: f.home, USERPROFILE: f.home, IMPECCABLE_UPDATE_CACHE: path.join(f.home, 'updates.json') },
+      env: { ...process.env, HOME: f.home, USERPROFILE: f.home, GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache, IMPECCABLE_UPDATE_CACHE: path.join(f.home, 'updates.json') },
     });
     assert.equal(result.status, 0, result.stderr);
     return JSON.parse(result.stdout);

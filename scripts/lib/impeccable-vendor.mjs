@@ -1,6 +1,6 @@
 import { verifyCandidateRuntime } from "./impeccable-candidate-runtime.mjs";
 import { prepareEngine } from "./impeccable-engine-import.mjs";
-import { enginePlatforms, engineRelativePath, resolveEngine } from "../../src/impeccable-engine.mjs";
+import { engineFile, enginePlatforms, resolveEngine } from "../../src/impeccable-engine.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
@@ -243,7 +243,7 @@ export function transformSkillFile(relativePath, original, version) {
   ],
   [
     "- **Trust disclosure**: when asked, state plainly that the hook runs the engine unsandboxed with the agent's environment and network access (including in the Copilot cloud agent once `.github/hooks/impeccable.json` is committed), and that the launcher verifies downloaded binaries against `.cursor/skills/impeccable/scripts/engine-checksums.txt` before first run; **never** call it sandboxed.",
-    "- When a user asks how far to trust the hook, say it runs the verified in-package engine with the agent's environment. It does not download a binary. Do not call it sandboxed."
+    "- When a user asks how far to trust the hook, say it runs the pinned, SHA-256-verified Impeccable engine from the local cache with the agent's environment. On first run for a pinned version, the launcher downloads only the matching platform binary from the pinned GitHub release and verifies its SHA-256 checksum before installing it. Do not call it sandboxed."
   ],
   [
     "- Post-edit hooks emit reminders and never block writes (only legacy Grok Build `preToolUse` gates block until migrated).",
@@ -272,7 +272,7 @@ export function transformSkillFile(relativePath, original, version) {
   ],
   [
     "`impeccable context` runs a weekly cheap subset at boot. Silence it via `\"stalenessCheck\": false` in `.impeccable/config.json` or `IMPECCABLE_NO_STALENESS_CHECK=1` (`doctor` still runs on demand). The launcher uses its bundled or once-downloaded binary with no Node runtime needed.",
-    "`impeccable context` reports the cheap subset at session start. Its notice cache is isolated per invocation and removed afterward; report findings once per task. Set `\"stalenessCheck\": false` in `.impeccable/config.json` or `IMPECCABLE_NO_STALENESS_CHECK=1` to disable that check. Explicit doctor remains available. The plugin launcher requires Node.js 22 or newer and runs only the verified platform engine bundled in this plugin."
+    "`impeccable context` reports the cheap subset at session start. Its notice cache is isolated per invocation and removed afterward; report findings once per task. Set `\"stalenessCheck\": false` in `.impeccable/config.json` or `IMPECCABLE_NO_STALENESS_CHECK=1` to disable that check. Explicit doctor remains available. The plugin launcher requires Node.js 22 or newer and runs only the pinned, SHA-256-verified platform engine binary cached locally on demand."
   ]
 ];
     for (const [before, after] of replacements) text = mustReplace(text, before, after, `plugin maintenance contract: ${before}`);
@@ -334,7 +334,7 @@ export function transformSkillFile(relativePath, original, version) {
       operations.push("scoped-skill-discovery");
       text = mustReplace(text,
         "That base directory resolves every `.cursor/skills/impeccable/scripts/impeccable <verb>` command in this skill and its references, and `.cursor/skills/impeccable/scripts` is the fallback only when the runtime reports no base directory.",
-        "That base directory resolves every `.cursor/skills/impeccable/scripts/impeccable <verb>` command in this skill and its references, and `.cursor/skills/impeccable/scripts` is the fallback only when the runtime reports no base directory. The plugin launcher requires Node.js 22 or newer and runs only the verified platform engine bundled in this plugin. Missing binaries are diagnosed; runtime downloads and external binary overrides are disabled.",
+        "That base directory resolves every `.cursor/skills/impeccable/scripts/impeccable <verb>` command in this skill and its references, and `.cursor/skills/impeccable/scripts` is the fallback only when the runtime reports no base directory. The plugin launcher requires Node.js 22 or newer and runs only the pinned, SHA-256-verified platform engine binary cached locally on demand. Download, checksum, and platform failures are diagnosed; unpinned downloads, self-updates, and external binary overrides are disabled.",
         "native engine launcher contract");
       text = mustReplace(
         text,
@@ -672,20 +672,15 @@ export function createCandidateFromInputs({ root = pluginRoot, source, gitSource
     projectionOutputs(root, projection, pin, vendor);
     if (!engineDirectory) throw new Error("Engine inputs are required for a native candidate.");
     for (const platform of enginePlatforms) {
-      const relative = engineRelativePath(platform);
-      copyPath(join(engineDirectory, relative), join(projection, relative));
       const [os, arch] = platform.split("-");
-      resolveEngine(projection, { platform: os === "windows" ? "win32" : os, arch });
-    }
-    for (const platform of enginePlatforms) {
-      const asset = pin.engine.assets[platform];
-      vendor.lock.import.files.push({ source: asset.url, destination: engineRelativePath(platform), sourceSha256: asset.sha256, vendoredSha256: asset.sha256, transformations: [] });
+      resolveEngine(projection, { platform: os === "windows" ? "win32" : os, arch, cacheRoot: engineDirectory, allowDownload: false });
     }
     vendor.lock.import.files.sort((a, b) => a.destination.localeCompare(b.destination));
     writeJson(join(projection, "upstream/impeccable.lock.json"), vendor.lock);
     const declaredVersion = readFileSync(join(projection, "skills/impeccable/scripts/VERSION"), "utf8").trim();
     assertEqual(declaredVersion, pin.engine.version, "Skill engine VERSION");
-    verifyCandidateRuntime(root, projection, candidateDestinations);
+    verifyEngineChecksums(join(projection, "skills/impeccable"), pin.engine);
+    verifyCandidateRuntime(root, projection, candidateDestinations, { engineCacheDir: engineDirectory });
     const baseline = Object.fromEntries(candidateDestinations.map((destination) => [destination, hashPath(join(root, destination))]));
     const outputs = Object.fromEntries(candidateDestinations.map((destination) => [destination, {
       type: statSync(join(projection, destination)).isDirectory() ? "directory" : "file",
@@ -788,6 +783,25 @@ export function applyCandidate({ root = pluginRoot, candidateId, failAfter = Num
   return { candidateId, applied: [...candidateDestinations] };
 }
 
+function verifyEngineChecksums(skillDir, engine) {
+  const checksumPath = join(skillDir, "scripts/engine-checksums.txt");
+  const parsed = Object.fromEntries(
+    readFileSync(checksumPath, "utf8")
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith("#"))
+      .map((line) => {
+        const [version, name, sha256] = line.split(/\s+/);
+        return [name, { version, sha256 }];
+      }),
+  );
+  for (const platform of enginePlatforms) {
+    const entry = parsed[engineFile(platform)];
+    assertEqual(entry?.version, engine.version, `Skill engine checksum version (${platform})`);
+    assertEqual(entry?.sha256, engine.assets[platform].sha256, `Skill engine checksum (${platform})`);
+  }
+}
+
 export function syncPinned({ root = pluginRoot, source, archive, apply = false, replace = false } = {}) {
   const pin = readPin(root);
   assertEqual(sha256File(archive), pin.archive.sha256, "release archive SHA-256");
@@ -795,13 +809,9 @@ export function syncPinned({ root = pluginRoot, source, archive, apply = false, 
   const workspace = mkdtempSync(join(tmpdir(), "geldmacher-design-sync-"));
   try {
     const vendor = buildVendorProjection({ source, pin, workspace });
-    for (const platform of enginePlatforms) {
-      const [os, arch] = platform.split("-");
-      const engine = resolveEngine(root, { platform: os === "windows" ? "win32" : os, arch });
-      copyPath(engine.file, join(vendor.transformedDir, engineRelativePath(platform).slice("skills/impeccable/".length)));
-      const asset = pin.engine.assets[platform];
-      vendor.lock.import.files.push({ source: asset.url, destination: engineRelativePath(platform), sourceSha256: asset.sha256, vendoredSha256: asset.sha256, transformations: [] });
-    }
+    const declaredVersion = readFileSync(join(vendor.transformedDir, "scripts/VERSION"), "utf8").trim();
+    assertEqual(declaredVersion, pin.engine.version, "Skill engine VERSION");
+    verifyEngineChecksums(vendor.transformedDir, pin.engine);
     vendor.lock.import.files.sort((a, b) => a.destination.localeCompare(b.destination));
     const overlay = join(root, "overlays", "skills", "impeccable");
     if (existsSync(overlay)) cpSync(overlay, vendor.transformedDir, { recursive: true });
