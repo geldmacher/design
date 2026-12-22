@@ -171,6 +171,64 @@ function assertNoBackupArtifacts(directory) {
   assert.deepEqual(backupArtifactPaths(directory), []);
 }
 
+test("OpenCode retires unchanged commands, preserves edits and allows later name reuse", (t) => {
+  const item = fixture();
+  t.after(() => rmSync(item.root, { recursive: true, force: true }));
+  const options = { ...metadata(item.repository), home: item.home, hosts: ["opencode"], env: {} };
+  const paths = deploymentPaths(item.home, plugin);
+  const source = join(item.repository, ".build", "plugins", "opencode", plugin, "commands", "optional.md");
+  const shared = join(paths.opencodeCommands, "optional.md");
+  const installed = join(paths.opencode, "commands", "optional.md");
+  writeFileSync(source, "original");
+  deployPreparedTargets(options);
+  rmSync(source);
+  writeFileSync(shared, "original with user edits");
+  for (const dryRun of [true, false]) {
+    assert.throws(() => deployPreparedTargets({ ...options, dryRun }), /OpenCode command optional\.md/);
+    assert.equal(readFileSync(shared, "utf8"), "original with user edits");
+    assert.equal(readFileSync(installed, "utf8"), "original");
+  }
+  writeFileSync(shared, "original");
+  assert.equal(deployPreparedTargets({ ...options, dryRun: true }).opencode.command_change, true);
+  assert.equal(readFileSync(shared, "utf8"), "original");
+  deployPreparedTargets(options);
+  assert.equal(existsSync(shared), false);
+  assert.equal(deployPreparedTargets(options).no_op, true);
+  writeFileSync(source, "replacement");
+  deployPreparedTargets(options);
+  assert.equal(readFileSync(shared, "utf8"), "replacement");
+  uninstallOpenCodeDeployment(options);
+  assert.equal(existsSync(shared), false);
+});
+
+for (const updating of [false, true]) {
+  test(`Design keeps OpenCode untouched on an earlier swap failure during ${updating ? "update" : "first install"}`, (t) => {
+    const item = fixture();
+    t.after(() => rmSync(item.root, { recursive: true, force: true }));
+    const options = { ...metadata(item.repository), home: item.home, hosts: ["cursor", "opencode"], env: {} };
+    const paths = deploymentPaths(item.home, plugin);
+    const targets = join(item.repository, ".build", "plugins");
+    const shared = join(paths.opencodeCommands, "design.md");
+    const installed = join(paths.opencode, "commands", "design.md");
+    if (updating) deployPreparedTargets(options);
+    const read = (path) => existsSync(path) ? readFileSync(path) : null;
+    const snapshot = () => [paths.opencodeConfig, shared, installed].map(read);
+    const before = snapshot();
+    writeFileSync(join(targets, "cursor", plugin, "payload.txt"), "new cursor package");
+    const command = join(targets, "opencode", plugin, "commands", "design.md");
+    writeFileSync(command, "interrupted release");
+    assert.throws(() => deployPreparedTargets({ ...options, simulateFailure: "after-cursor-swap" }),
+      /simulated failure after cursor swap/);
+    assert.equal(readFileSync(join(paths.cursor, "payload.txt"), "utf8"), "new cursor package");
+    assert.deepEqual(snapshot(), before);
+    writeFileSync(command, "next release");
+    deployPreparedTargets(options);
+    assert.equal(readFileSync(shared, "utf8"), "next release");
+    assert.deepEqual(readFileSync(shared), readFileSync(installed));
+    assertNoBackupArtifacts(item.home);
+  });
+}
+
 function metadata(root) {
   return {
     root,
@@ -1039,7 +1097,7 @@ test("failed OpenCode deploy restores the shared config and replaced command fro
   try {
     const env = { XDG_CONFIG_HOME: join(item.home, ".config") };
     const paths = deploymentPaths(item.home, plugin);
-    const { previous } = installPreviousCommand(item);
+    const { previous, next } = installPreviousCommand(item);
     rmSync(join(paths.opencodeCommands, "impeccable.md"));
     const original = `${JSON.stringify({ model: "keep", skills: ["/opt/geldmacher-workflow/skills", "/opt/geldmacher-efficiency/skills"] }, null, 2)}\n`;
     writeFileSync(paths.opencodeConfig, original);
@@ -1051,11 +1109,11 @@ test("failed OpenCode deploy restores the shared config and replaced command fro
       env,
       deployedAt: "2026-08-10T12:00:00.000Z",
       simulateFailure: "after-opencode-commands",
-    }), /restored from memory[\s\S]*Nothing was copied to disk[\s\S]*previous plugin directory is unchanged/);
+    }), /stopped after replacing opencode[\s\S]*restored from memory[\s\S]*Reinstall the current GitHub release[\s\S]*simulated failure after OpenCode command update/);
     assert.equal(readFileSync(paths.opencodeConfig, "utf8"), original);
     assert.equal(readFileSync(join(paths.opencodeCommands, "design.md"), "utf8"), previous);
     assert.equal(existsSync(join(paths.opencodeCommands, "impeccable.md")), false);
-    assert.equal(readFileSync(join(paths.opencode, "commands", "design.md"), "utf8"), previous);
+    assert.equal(readFileSync(join(paths.opencode, "commands", "design.md"), "utf8"), next);
     assert.equal(readFileSync(join(paths.opencodeCommands, "plan-work.md"), "utf8"), "workflow command\n");
     assert.equal(existsSync(join(item.home, ".config", "opencode", ".local-deploy-backups")), false);
     assert.equal(existsSync(paths.opencodeConfig + ".geldmacher-design-backup"), false);

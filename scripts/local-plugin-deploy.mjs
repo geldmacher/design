@@ -23,15 +23,18 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { applyEdits, createScanner, findNodeAtLocation, parse as parseJsonc, parseTree, SyntaxKind } from "jsonc-parser";
 import { desktopReloadInstruction } from "./lib/desktop-host.mjs";
 import {
+  applyOpenCodeChanges,
   assertStandardOpenCodeConfig,
   assertUnchanged,
   atomicWrite as writeSharedFile,
   commandSourcesFromPackage,
   expandOpenCodePath,
+  openCodeCommandsCurrent,
   openCodeSkillRegistered,
   openCodeSkillsPath,
   planOpenCodeChanges,
   readSharedFile,
+  rollbackOpenCodeChanges,
   updateOpenCodeDocument,
 } from "../skills/design-install-release/scripts/opencode-config.mjs";
 
@@ -277,34 +280,6 @@ function revertSharedConfigFiles(entries) {
     }
   }
   return errors;
-}
-
-function restoreSharedConfigOrThrow(entries, error) {
-  const restoreErrors = revertSharedConfigFiles(entries);
-  if (restoreErrors.length > 0) {
-    throw new AggregateError(
-      [error, ...restoreErrors],
-      `OpenCode shared config write failed and restoring it from memory was incomplete: ${error.message}; ${restoreErrors.map((item) => item.message).join("; ")}`,
-      { cause: error },
-    );
-  }
-  throw new Error(`OpenCode shared config write failed and was restored from memory: ${error.message}. Nothing was copied to disk.`, { cause: error });
-}
-
-function installOpenCodeSharedConfig({ paths, opencodePlan, simulateFailure }) {
-  const written = [];
-  try {
-    if (opencodePlan.config.change) {
-      changeOpenCodeFile(written, paths.home, paths.opencodeConfig, opencodePlan.config.originalBytes, opencodePlan.config.bytes);
-    }
-    if (simulateFailure === "after-opencode-config") throw new Error("simulated failure after OpenCode config update");
-    for (const file of opencodePlan.commands.files.filter((item) => item.change)) {
-      changeOpenCodeFile(written, paths.home, file.destination, file.currentBytes, Buffer.from(file.source));
-    }
-    if (simulateFailure === "after-opencode-commands") throw new Error("simulated failure after OpenCode command update");
-  } catch (error) {
-    restoreSharedConfigOrThrow(written, error);
-  }
 }
 
 function ownedOpenCodeCommands(packageRoot, plugin) {
@@ -853,16 +828,12 @@ export function deployPreparedTargets({
   const staged = {};
   const swapped = [];
   let marketplaceWritten = false;
-  let opencodeApplied = false;
+  const opencodeApplied = {};
   let codexActivationAttempted = false;
   let deploymentResult = null;
   try {
     for (const host of changedHosts) staged[host] = stageTarget(metadata[host].path, paths[host], metadata[host], { simulateFailure });
     if (simulateFailure === "after-stage") throw new Error("simulated failure after stage");
-    if (opencodePlan && !opencodeCurrent) {
-      installOpenCodeSharedConfig({ paths, opencodePlan, simulateFailure });
-      opencodeApplied = true;
-    }
     for (const host of changedHosts) {
       const destination = paths[host];
       const previous = existingBundle(destination, { plugin, host });
@@ -876,6 +847,16 @@ export function deployPreparedTargets({
       marketplaceWritten = true;
     }
     if (simulateFailure === "after-marketplace") throw new Error("simulated failure after Marketplace update");
+    if (opencodePlan && !opencodeCurrent) {
+      applyOpenCodeChanges(opencodePlan, opencodeApplied, {
+        afterConfig() {
+          if (simulateFailure === "after-opencode-config") throw new Error("simulated failure after OpenCode config update");
+        },
+        afterCommands() {
+          if (simulateFailure === "after-opencode-commands") throw new Error("simulated failure after OpenCode command update");
+        },
+      });
+    }
     let codex = null;
     if (selectedHosts.includes("codex")) {
       codexActivationAttempted = true;
@@ -903,9 +884,7 @@ export function deployPreparedTargets({
     }
     if (selectedHosts.includes("opencode")) {
       const config = openCodeRegistration(paths, home);
-      const commandsCurrent = opencodePlan.commands.files.every(({ destination, source }) =>
-        readSharedFile(paths.home, destination).bytes?.equals(Buffer.from(source)));
-      if (!config.registered || !commandsCurrent) throw new Error("OpenCode registration failed post-deploy verification");
+      if (!config.registered || !openCodeCommandsCurrent(opencodePlan)) throw new Error("OpenCode registration failed post-deploy verification");
     }
     deploymentResult = {
       ...plan,
@@ -914,8 +893,16 @@ export function deployPreparedTargets({
       opencode: plan.opencode,
     };
   } catch (error) {
+    let configNote = "";
+    if (opencodeApplied.writes?.length) {
+      try {
+        rollbackOpenCodeChanges(opencodeApplied, { home: paths.home, plugin });
+        configNote = " Shared OpenCode files were restored from memory.";
+      } catch (restoreError) {
+        configNote = ` OpenCode recovery was incomplete: ${restoreError.message}`;
+      }
+    }
     if (swapped.length === 0) {
-      const configNote = opencodeApplied ? " Shared OpenCode config was updated and left in place." : "";
       throw new Error(
         `local plugin deployment stopped before replacing the installed plugin: ${error.message} The previous plugin directory is unchanged.${configNote}`,
         { cause: error },
@@ -923,12 +910,11 @@ export function deployPreparedTargets({
     }
     const replaced = swapped.map((item) => item.host).join(", ");
     const changes = [];
-    if (opencodeApplied) changes.push("shared OpenCode config was updated and left in place");
     if (marketplaceWritten) changes.push("the personal Marketplace entry was updated and left in place");
     if (codexActivationAttempted) changes.push("Codex activation was attempted and left in place");
     const also = changes.length ? ` ${changes.join("; ")}.` : "";
     throw new Error(
-      `local plugin deployment stopped after replacing ${replaced}. Previous plugin directories were not kept.${also} Reinstall the current GitHub release to recover. Original failure: ${error.message}`,
+      `local plugin deployment stopped after replacing ${replaced}. Previous plugin directories were not kept.${configNote}${also} Reinstall the current GitHub release to recover. Original failure: ${error.message}`,
       { cause: error },
     );
   } finally {
