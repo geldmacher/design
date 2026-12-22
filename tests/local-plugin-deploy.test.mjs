@@ -932,17 +932,75 @@ test("OpenCode uninstall removes JSONC registrations while preserving all commen
   }
 });
 
+function installPreviousCommand(item) {
+  const options = { ...metadata(item.repository), home: item.home, hosts: ["opencode"], env: {} };
+  const source = join(item.repository, ".build", "plugins", "opencode", plugin, "commands", "design.md");
+  const next = readFileSync(source, "utf8");
+  const previous = next.replace(/^description: .*$/m, 'description: "Previous version"');
+  writeFileSync(source, previous);
+  deployPreparedTargets(options);
+  writeFileSync(source, next);
+  return { options, previous, next };
+}
+
+test("OpenCode updates an unchanged installed command and then leaves it alone", (t) => {
+  const item = fixture();
+  t.after(() => rmSync(item.root, { recursive: true, force: true }));
+  const paths = deploymentPaths(item.home, plugin);
+  const { options, previous, next } = installPreviousCommand(item);
+  const shared = join(paths.opencodeCommands, "design.md");
+  assert.equal(deployPreparedTargets({ ...options, dryRun: true }).opencode.command_change, true);
+  assert.equal(readFileSync(shared, "utf8"), previous);
+  deployPreparedTargets(options);
+  assert.equal(readFileSync(shared, "utf8"), next);
+  assert.equal(readFileSync(join(paths.opencode, "commands", "design.md"), "utf8"), next);
+  assert.equal(deployPreparedTargets(options).no_op, true);
+});
+
+test("OpenCode rejects preview and deployment when a generated command has local edits", (t) => {
+  const item = fixture();
+  t.after(() => rmSync(item.root, { recursive: true, force: true }));
+  const paths = deploymentPaths(item.home, plugin);
+  const { options, previous } = installPreviousCommand(item);
+  const shared = join(paths.opencodeCommands, "design.md");
+  const config = readFileSync(paths.opencodeConfig);
+  const edited = previous + "\nKeep my local instructions.\n";
+  writeFileSync(shared, edited);
+  for (const dryRun of [true, false]) {
+    assert.throws(() => deployPreparedTargets({ ...options, dryRun }), /OpenCode command design\.md already exists/);
+    assert.equal(readFileSync(shared, "utf8"), edited);
+    assert.equal(readFileSync(join(paths.opencode, "commands", "design.md"), "utf8"), previous);
+    assert.deepEqual(readFileSync(paths.opencodeConfig), config);
+  }
+});
+
+test("OpenCode uninstall keeps an edited command even with its generated text intact", (t) => {
+  const item = fixture();
+  t.after(() => rmSync(item.root, { recursive: true, force: true }));
+  const paths = deploymentPaths(item.home, plugin);
+  const { options, previous } = installPreviousCommand(item);
+  const shared = join(paths.opencodeCommands, "design.md");
+  const edited = previous + "\nKeep my local instructions.\n";
+  writeFileSync(shared, edited);
+  const removed = uninstallOpenCodeDeployment(options);
+  assert.equal(removed.opencode.commands_removed.includes("design.md"), false);
+  assert.equal(removed.opencode.package_removed, true);
+  assert.equal(readFileSync(shared, "utf8"), edited);
+  assert.throws(() => deployPreparedTargets(options), /OpenCode command design\.md already exists/);
+  assert.equal(existsSync(paths.opencode), false);
+  assert.equal(readFileSync(shared, "utf8"), edited);
+});
+
 test("local deploy preserves concurrent OpenCode edits during recovery and still restores other commands", (t) => {
   const item = fixture();
   t.after(() => rmSync(item.root, { recursive: true, force: true }));
   const paths = deploymentPaths(item.home, plugin);
   const target = join(paths.opencodeCommands, "extra.md");
   const other = join(paths.opencodeCommands, "design.md");
-  const original = "Load the `design` skill and apply it to the current request.\nprevious\n";
+  const { previous: original } = installPreviousCommand(item);
   const config = '{"theme":"concurrent"}\n';
   mkdirSync(paths.opencodeCommands, { recursive: true });
   writeFileSync(paths.opencodeConfig, '{"theme":"prior"}\n');
-  writeFileSync(other, original);
   chmodSync(other, 0o640);
   writeFileSync(join(item.repository, ".build", "plugins", "opencode", plugin, "commands", "extra.md"), "new\n");
   const rename = fs.renameSync;
@@ -981,12 +1039,10 @@ test("failed OpenCode deploy restores the shared config and replaced command fro
   try {
     const env = { XDG_CONFIG_HOME: join(item.home, ".config") };
     const paths = deploymentPaths(item.home, plugin);
-    mkdirSync(dirnameOf(paths.opencodeConfig), { recursive: true });
+    const { previous } = installPreviousCommand(item);
+    rmSync(join(paths.opencodeCommands, "impeccable.md"));
     const original = `${JSON.stringify({ model: "keep", skills: ["/opt/geldmacher-workflow/skills", "/opt/geldmacher-efficiency/skills"] }, null, 2)}\n`;
     writeFileSync(paths.opencodeConfig, original);
-    mkdirSync(paths.opencodeCommands, { recursive: true });
-    const previous = "Load the `design` skill and apply it to the current request.\nprevious\n";
-    writeFileSync(join(paths.opencodeCommands, "design.md"), previous);
     writeFileSync(join(paths.opencodeCommands, "plan-work.md"), "workflow command\n");
     assert.throws(() => deployPreparedTargets({
       ...metadata(item.repository),
@@ -999,7 +1055,7 @@ test("failed OpenCode deploy restores the shared config and replaced command fro
     assert.equal(readFileSync(paths.opencodeConfig, "utf8"), original);
     assert.equal(readFileSync(join(paths.opencodeCommands, "design.md"), "utf8"), previous);
     assert.equal(existsSync(join(paths.opencodeCommands, "impeccable.md")), false);
-    assert.equal(existsSync(paths.opencode), false);
+    assert.equal(readFileSync(join(paths.opencode, "commands", "design.md"), "utf8"), previous);
     assert.equal(readFileSync(join(paths.opencodeCommands, "plan-work.md"), "utf8"), "workflow command\n");
     assert.equal(existsSync(join(item.home, ".config", "opencode", ".local-deploy-backups")), false);
     assert.equal(existsSync(paths.opencodeConfig + ".geldmacher-design-backup"), false);
@@ -1096,7 +1152,7 @@ test("OpenCode refuses a foreign command and a custom config directory without w
       home: item.home,
       hosts: ["opencode"],
       env: {},
-    }), /not a Design command/);
+    }), /OpenCode command design\.md already exists and does not belong to geldmacher-design/);
     assert.equal(readFileSync(join(paths.opencodeCommands, "design.md"), "utf8"), "user command\n");
     assert.equal(existsSync(paths.opencodeConfig), false);
     assert.equal(existsSync(paths.opencode), false);
