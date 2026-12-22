@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { enginePlatforms, resolveEngine, engineRelativePath } from '../src/impeccable-engine.mjs';
+import { engineFile, enginePlatforms, readEnginePin } from '../src/impeccable-engine.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -372,11 +372,35 @@ check(!runtimeText.includes('.cursor/skills/impeccable'), 'Project-local Impecca
 check(!runtimeText.includes('${CURSOR_PLUGIN_ROOT}/skills/impeccable'), 'Cursor-only plugin skill path remains in shared runtime content.');
 check(!runtimeText.includes('npx impeccable update'), 'Upstream runtime self-update remains in runtime content.');
 check(runtimeText.includes('<IMPECCABLE_SKILL_ROOT>/scripts/'), 'Dual-host skill paths were not applied.');
+check(!fs.existsSync(path.join(root, 'skills/impeccable/scripts/bin')), 'Vendored Impeccable binaries must not be bundled in skills/impeccable/scripts/bin.');
+check(
+  !lock.import.files.some((item) => item.destination.startsWith('skills/impeccable/scripts/bin/')),
+  'Impeccable lock inventory must not include bundled engine binaries.',
+);
+const enginePin = readEnginePin(root);
+check(enginePin.engine.version === pin.engine.version, 'Engine pin version mismatch.');
+check(
+  fs.readFileSync(path.join(root, 'skills/impeccable/scripts/VERSION'), 'utf8').trim() === pin.engine.version,
+  'skills/impeccable/scripts/VERSION differs from pinned engine version.',
+);
+const checksumLines = Object.fromEntries(
+  fs.readFileSync(path.join(root, 'skills/impeccable/scripts/engine-checksums.txt'), 'utf8')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#'))
+    .map((line) => {
+      const [version, name, digest] = line.split(/\s+/);
+      return [name, { version, digest }];
+    }),
+);
 for (const platform of enginePlatforms) {
-  const [os, arch] = platform.split('-');
-  const runtime = resolveEngine(root, { platform: os === 'windows' ? 'win32' : os, arch });
-  check(runtime.engineVersion === pin.engine.version, `Engine version differs: ${platform}`);
-  check(lock.import.files.some((item) => item.destination === engineRelativePath(platform)), `Engine missing from lock: ${platform}`);
+  const asset = enginePin.engine.assets[platform];
+  check(Boolean(asset), `Engine provenance missing for platform: ${platform}`);
+  const entry = checksumLines[engineFile(platform)];
+  check(
+    entry?.version === pin.engine.version && entry?.digest === asset.sha256,
+    `skills/impeccable/scripts/engine-checksums.txt differs from pin for ${platform}.`,
+  );
 }
 for (const launcher of ['impeccable', 'impeccable.cmd']) {
   check(sha256(`skills/impeccable/scripts/${launcher}`) === sha256(`overlays/skills/impeccable/scripts/${launcher}`), `Launcher overlay drift: ${launcher}`);

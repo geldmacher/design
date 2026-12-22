@@ -1,5 +1,5 @@
 diff --git a/skills/impeccable/SKILL.md b/skills/impeccable/SKILL.md
-index 98223f5..2109701 100644
+index 98223f5..4465644 100644
 --- a/skills/impeccable/SKILL.md
 +++ b/skills/impeccable/SKILL.md
 @@ -1,22 +1,30 @@
@@ -34,7 +34,7 @@ index 98223f5..2109701 100644
  ## Setup
  
 -1. Run `<skill-base-dir>/scripts/impeccable context` once per session, keeping cwd at the user's project, where `<skill-base-dir>` is the skill folder, not a plugin root (on Windows without `sh`, call `.cursor/skills/impeccable/scripts/impeccable.cmd`). That base directory resolves every `.cursor/skills/impeccable/scripts/impeccable <verb>` command in this skill and its references, and `.cursor/skills/impeccable/scripts` is the fallback only when the runtime reports no base directory. Pass `--target <path>` for a named source file or route. Follow its directives, read any needed map sections, and do not rerun it.
-+1. Run `<skill-base-dir>/scripts/impeccable context` once per session, keeping cwd at the user's project, where `<skill-base-dir>` is the skill folder, not a plugin root (on Windows without `sh`, call `<IMPECCABLE_SKILL_ROOT>/scripts/impeccable.cmd`). That base directory resolves every `<IMPECCABLE_SKILL_ROOT>/scripts/impeccable <verb>` command in this skill and its references, and `<IMPECCABLE_SKILL_ROOT>/scripts` is the fallback only when the runtime reports no base directory. The plugin launcher requires Node.js 22 or newer and runs only the verified platform engine bundled in this plugin. Missing binaries are diagnosed; runtime downloads and external binary overrides are disabled. Pass `--target <path>` for a named source file or route. Follow its directives, read any needed map sections, and do not rerun it.
++1. Run `<skill-base-dir>/scripts/impeccable context` once per session, keeping cwd at the user's project, where `<skill-base-dir>` is the skill folder, not a plugin root (on Windows without `sh`, call `<IMPECCABLE_SKILL_ROOT>/scripts/impeccable.cmd`). That base directory resolves every `<IMPECCABLE_SKILL_ROOT>/scripts/impeccable <verb>` command in this skill and its references, and `<IMPECCABLE_SKILL_ROOT>/scripts` is the fallback only when the runtime reports no base directory. The plugin launcher requires Node.js 22 or newer and runs only the pinned, SHA-256-verified platform engine binary cached locally on demand. Download, checksum, and platform failures are diagnosed; unpinned downloads, self-updates, and external binary overrides are disabled. Pass `--target <path>` for a named source file or route. Follow its directives, read any needed map sections, and do not rerun it.
  2. Load the request's playbook: its Commands-table reference for an explicit/implied sub-command (ask once if two fit), or `reference/new-work.md` for a new surface, replacement visual world, or build from an approved comp. Load split parts together: `reference/new-work-world.md` for a new or replacement world, `reference/new-work-comp.md` for an approved comp or comp-led build path, and `reference/critique-rubric.md` for an inline or native critique (a delegated Assessment A gets the rubric path instead). Inspect the target files first.
  3. Read `reference/craft-floor.md` immediately before any UI edit, including small refinements; skip it for planning-only work.
  
@@ -304,7 +304,7 @@ index c19f34f..4dc8b5d 100644
  5. A frame plate (a window, a doorway, an arch) is a transparent cutout with an opening: generate it with a transparent background and keep the opening fully transparent. Verify the alpha inside the opening before saving: no baked view, no glow or vignette halo across it. The content seen through the opening is its own image region; produce it separately at the opening's size.
  
 diff --git a/skills/impeccable/reference/doctor.md b/skills/impeccable/reference/doctor.md
-index d2f8466..c7c98a6 100644
+index d2f8466..49961ec 100644
 --- a/skills/impeccable/reference/doctor.md
 +++ b/skills/impeccable/reference/doctor.md
 @@ -1,13 +1,13 @@
@@ -347,7 +347,7 @@ index d2f8466..c7c98a6 100644
  ## Opting out of the boot check
  
 -`impeccable context` runs a weekly cheap subset at boot. Silence it via `"stalenessCheck": false` in `.impeccable/config.json` or `IMPECCABLE_NO_STALENESS_CHECK=1` (`doctor` still runs on demand). The launcher uses its bundled or once-downloaded binary with no Node runtime needed.
-+`impeccable context` reports the cheap subset at session start. Its notice cache is isolated per invocation and removed afterward; report findings once per task. Set `"stalenessCheck": false` in `.impeccable/config.json` or `IMPECCABLE_NO_STALENESS_CHECK=1` to disable that check. Explicit doctor remains available. The plugin launcher requires Node.js 22 or newer and runs only the verified platform engine bundled in this plugin.
++`impeccable context` reports the cheap subset at session start. Its notice cache is isolated per invocation and removed afterward; report findings once per task. Set `"stalenessCheck": false` in `.impeccable/config.json` or `IMPECCABLE_NO_STALENESS_CHECK=1` to disable that check. Explicit doctor remains available. The plugin launcher requires Node.js 22 or newer and runs only the pinned, SHA-256-verified platform engine binary cached locally on demand.
 diff --git a/skills/impeccable/reference/document.md b/skills/impeccable/reference/document.md
 index 0c052cb..33cb99a 100644
 --- a/skills/impeccable/reference/document.md
@@ -506,7 +506,7 @@ index 1eb3971..7a9d164 100644
 -Stopping strips the injected script and reloads once into the accepted design. **Never kill or restart the dev server**, even if Step 2 started it. If the user asks for more variants before you close, skip stopping and run Step 2 for the next element (reusing the helper). If interrupted or unsure of state, run `.cursor/skills/impeccable/scripts/impeccable live-status` and `live-resume` (`.impeccable/live/sessions/` is canonical).
 +Stopping strips the injected script and reloads once into the accepted design. **Never kill or restart the dev server**, even if Step 2 started it. If the user asks for more variants before you close, skip stopping and run Step 2 for the next element (reusing the helper). If interrupted or unsure of state, run `<IMPECCABLE_SKILL_ROOT>/scripts/impeccable live-status` and `live-resume` (`.impeccable/live/sessions/` is canonical).
 diff --git a/skills/impeccable/reference/hooks.md b/skills/impeccable/reference/hooks.md
-index 287bf4b..688f6c3 100644
+index 287bf4b..4c68208 100644
 --- a/skills/impeccable/reference/hooks.md
 +++ b/skills/impeccable/reference/hooks.md
 @@ -1,20 +1,18 @@
@@ -606,7 +606,7 @@ index 287bf4b..688f6c3 100644
 -- Post-edit hooks emit reminders and never block writes (only legacy Grok Build `preToolUse` gates block until migrated).
 -- Malformed `.impeccable/config.json` or `config.local.json` files are ignored gracefully and flagged by `impeccable hooks status`.
 -- For project-wide disable requests, lead with `/impeccable hooks off` (`IMPECCABLE_HOOK_DISABLED=1` overrides a single shell).
-+- When a user asks how far to trust the hook, say it runs the verified in-package engine with the agent's environment. It does not download a binary. Do not call it sandboxed.
++- When a user asks how far to trust the hook, say it runs the pinned, SHA-256-verified Impeccable engine from the local cache with the agent's environment. On first run for a pinned version, the launcher downloads only the matching platform binary from the pinned GitHub release and verifies its SHA-256 checksum before installing it. Do not call it sandboxed.
 +- On **Grok Build (formerly Cursor)**, `preToolUse` checks proposed Write/Edit/Shell write content and denies only when the real detector finds an issue. The denial message is visible to the agent as the tool error, so the agent can reconsider before the bad write lands. Claude Code, Codex, and GitHub Copilot do not block the edit; they emit a post-edit reminder instead. Disabling stops both blocking and reminders.
 +- Malformed shared or local configuration produces a visible diagnostic and skips enforcement. Repair requires a deliberate edit; valid defaults never hide the failure.
 +- Use `/impeccable hooks off` to disable plugin hooks for this project. The plugin uses canonical configuration and does not honor the standalone IMPECCABLE_HOOK_DISABLED override.

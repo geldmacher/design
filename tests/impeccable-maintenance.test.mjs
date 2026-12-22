@@ -3,6 +3,7 @@ import Ajv from "ajv";
 import addFormats from "ajv-formats";
 import { execFileSync } from "node:child_process";
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -16,7 +17,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { enginePlatforms, engineRelativePath } from "../src/impeccable-engine.mjs";
+import { engineCacheRelativePath, engineFile, enginePlatformKey, enginePlatforms, resolveEngine } from "../src/impeccable-engine.mjs";
 import {
   checkUpstream,
   compareVersions,
@@ -130,7 +131,7 @@ test("guidance transformations reproduce locked files and reject upstream anchor
         assert.match(first.text, /Grok Build \(formerly Cursor\) pre-write/);
         assert.equal(first.text.split("Geldmacher Design provides").length - 1, 1);
         assert.match(first.text, /`preToolUse` checks proposed Write\/Edit\/Shell write content and denies/);
-        assert.match(first.text, /verified in-package engine/);
+        assert.match(first.text, /pinned, SHA-256-verified Impeccable engine/);
         assert.match(first.text, /Ask the user only when you genuinely cannot decide/);
         assert.match(first.text, /does not write or repair host manifests/);
         assert.doesNotMatch(first.text, /postToolUse/);
@@ -330,14 +331,52 @@ function createRepositoryFixture(base) {
   return root;
 }
 
+function createEngineDirectoryFixture(base) {
+  const engineDirectory = join(base, "engine-cache");
+  const currentPlatform = enginePlatformKey();
+  const realEngine = resolveEngine(repositoryRoot);
+  const engine = structuredClone(enginePin);
+  for (const platform of enginePlatforms) {
+    const destination = join(engineDirectory, engineCacheRelativePath(engine.tag, platform));
+    mkdirSync(dirname(destination), { recursive: true });
+    if (platform === currentPlatform) {
+      cpSync(realEngine.file, destination);
+    } else {
+      const synthetic = Buffer.from(`synthetic-impeccable-engine-${platform}\n`);
+      writeFileSync(destination, synthetic);
+      if (process.platform !== "win32" && platform !== "windows-x64") chmodSync(destination, 0o755);
+      engine.assets[platform] = {
+        ...engine.assets[platform],
+        sha256: sha256Bytes(synthetic),
+        size: synthetic.length,
+      };
+    }
+  }
+  const checksumText = [
+    "# Synthetic fixture engine checksums.",
+    ...enginePlatforms.map((platform) => `${engine.version} ${engineFile(platform)} ${engine.assets[platform].sha256}`),
+    "",
+  ].join("\n");
+  return { engineDirectory, engine, checksumText };
+}
+
 function candidateFixture(t) {
   const base = mkdtempSync(join(tmpdir(), "impeccable-maintenance-"));
   t.after(() => rmSync(base, { recursive: true, force: true }));
+  const { engineDirectory, engine, checksumText } = createEngineDirectoryFixture(base);
   const repository = createRepositoryFixture(base);
   const tagged = createTaggedSource(base);
+  tagged.files.set(".cursor/skills/impeccable/scripts/engine-checksums.txt", Buffer.from(checksumText));
+  write(join(tagged.source, ".cursor/skills/impeccable/scripts/engine-checksums.txt"), checksumText);
+  execFileSync("git", ["-C", tagged.source, "add", ".cursor/skills/impeccable/scripts/engine-checksums.txt"]);
+  execFileSync("git", ["-C", tagged.source, "commit", "--quiet", "--amend", "--no-edit"]);
+  execFileSync("git", ["-C", tagged.source, "tag", "-f", "-a", tagged.tag, "-m", "fixture tag"]);
+  tagged.tagObject = execFileSync("git", ["-C", tagged.source, "rev-parse", tagged.tag], { encoding: "utf8" }).trim();
+  tagged.commit = execFileSync("git", ["-C", tagged.source, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
   const archive = join(base, "universal.zip");
   writeArchive(archive, tagged.files);
   const candidatePin = pin("4.0.5", {
+    engine,
     tagObject: tagged.tagObject,
     commit: tagged.commit,
     archive: {
@@ -346,7 +385,7 @@ function candidateFixture(t) {
       sha256: sha256Bytes(readFileSync(archive)),
     },
   });
-  return { base, repository, archive, candidatePin, ...tagged };
+  return { base, repository, engineDirectory, archive, candidatePin, ...tagged };
 }
 
 test("offline sync validates preview and imports the command reference from the overlaid skill", (t) => {
@@ -404,7 +443,7 @@ test("both update paths expose added, renamed, removed and redefined operations 
     write(join(f.repository, 'overlays/skills/impeccable/SKILL.md'), changed);
     write(join(f.repository, 'overlays/skills/impeccable/scripts/command-metadata.json'), JSON.stringify(metadata));
     if (mode === 'candidate') {
-      const candidate = createCandidateFromInputs({ root: f.repository, source: f.source, archive: f.archive, pin: f.candidatePin, engineDirectory: repositoryRoot, createdAt: fixedTime });
+      const candidate = createCandidateFromInputs({ root: f.repository, source: f.source, archive: f.archive, pin: f.candidatePin, engineDirectory: f.engineDirectory, createdAt: fixedTime });
       applyCandidate({ root: f.repository, candidateId: candidate.candidateId });
     } else {
       write(join(f.repository, 'upstream/impeccable.pin.json'), JSON.stringify(f.candidatePin));
@@ -642,7 +681,7 @@ test("candidate identity detects drift and transactional apply restores exact fi
   write(join(fixture.repository, ".gitignore"), "skills/impeccable/ignored.txt\n");
   write(join(fixture.repository, "skills/impeccable/ignored.txt"), "ignored local work\n");
   const initialIndex = readFileSync(join(fixture.repository, ".git/index"));
-  const prepared = createCandidateFromInputs({ root: fixture.repository, source: fixture.source, archive: fixture.archive, pin: fixture.candidatePin, engineDirectory: repositoryRoot, createdAt: fixedTime });
+  const prepared = createCandidateFromInputs({ root: fixture.repository, source: fixture.source, archive: fixture.archive, pin: fixture.candidatePin, engineDirectory: fixture.engineDirectory, createdAt: fixedTime });
   assert.match(prepared.candidateId, /^iu-[0-9a-f]{16}$/);
   assert.equal(prepared.path, join(fixture.repository, ".build", "impeccable-candidates", prepared.candidateId));
   const manifest = JSON.parse(readFileSync(join(prepared.path, "candidate.json"), "utf8"));
@@ -700,17 +739,18 @@ test("candidate identity detects drift and transactional apply restores exact fi
 
 test("native candidate preparation rejects missing and corrupt pinned engine inputs", (t) => {
   const f = candidateFixture(t);
-  const options = { root: f.repository, source: f.source, archive: f.archive, pin: f.candidatePin, engineDirectory: f.repository };
-  const engine = join(f.repository, engineRelativePath(enginePlatforms[0]));
+  const options = { root: f.repository, source: f.source, archive: f.archive, pin: f.candidatePin, engineDirectory: f.engineDirectory };
+  const engine = join(f.engineDirectory, engineCacheRelativePath(f.candidatePin.engine.tag, enginePlatforms[0]));
   const bytes = readFileSync(engine);
   const before = Object.fromEntries(candidateDestinations.map(path => [path, hashPath(join(f.repository, path))]));
   try {
     rmSync(engine);
-    assert.throws(() => createCandidateFromInputs(options), /ENOENT/);
+    assert.throws(() => createCandidateFromInputs(options), /not cached|ENOENT/i);
     writeFileSync(engine, "corrupt native engine");
     assert.throws(() => createCandidateFromInputs(options), /size|SHA-256|hash/i);
   } finally {
-    cpSync(join(repositoryRoot, engineRelativePath(enginePlatforms[0])), engine);
+    writeFileSync(engine, bytes);
+    if (process.platform !== "win32") chmodSync(engine, 0o755);
   }
   assert.deepEqual(readFileSync(engine), bytes);
   for (const path of candidateDestinations) assert.equal(hashPath(join(f.repository, path)), before[path]);
@@ -731,7 +771,7 @@ test("lightweight commit tags are accepted with exact SHA binding while non-comm
     source: fixture.source,
     archive: fixture.archive,
     pin: lightweightPin,
-    engineDirectory: repositoryRoot,
+    engineDirectory: fixture.engineDirectory,
     createdAt: fixedTime,
   });
   const manifest = JSON.parse(readFileSync(join(candidate.path, "candidate.json"), "utf8"));
@@ -742,7 +782,7 @@ test("lightweight commit tags are accepted with exact SHA binding while non-comm
   execFileSync("git", ["-C", fixture.source, "tag", "-f", fixture.tag, tree]);
   const treePin = { ...fixture.candidatePin, tagObject: tree };
   assert.throws(
-    () => createCandidateFromInputs({ root: fixture.repository, source: fixture.source, archive: fixture.archive, pin: treePin, engineDirectory: repositoryRoot }),
+    () => createCandidateFromInputs({ root: fixture.repository, source: fixture.source, archive: fixture.archive, pin: treePin, engineDirectory: fixture.engineDirectory }),
     /rev-parse|Unsupported Git tag object type|commit/,
   );
 });

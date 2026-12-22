@@ -1,10 +1,10 @@
 # Release checklist
 
-## Offline repository gate
+## Repository gate
 
 - [ ] Node 22 or newer is active.
 - [ ] `npm ci` completes from `package-lock.json`.
-- [ ] `npm run release-check` passes without network access.
+- [ ] `npm run release-check` passes. Its engine tests start with an empty cache and download the pinned engine for this platform, so they need HTTPS access to `github.com`. To run them offline, set `GELDMACHER_DESIGN_ENGINE_CACHE_DIR` to a cache that already holds the verified engine.
 - [ ] `git diff --check` passes.
 - [ ] Manifest and package versions match the intended release.
 - [ ] `manifests/agent-plugin.json` validates against the locked Agent Plugins v1.0.0 schema.
@@ -34,7 +34,7 @@
 - [ ] Release fixtures cover version and manifest drift, changelog cutting, Unicode/tab/newline paths, recognizable secrets, symlinks, nested repositories, exact inventories, commit and retry binding, lightweight tags, mixed remote state, atomic push, GitHub publish and download failures, exact current releases, and byte conflicts without using a live remote.
 - [ ] Workflow contract tests verify `.github/workflows/notify-marketplace.yml` and confirm `scripts/plugin-github-release.mjs` stays separate from marketplace dispatch.
 
-The optional upstream check is not part of the offline gate. If explicitly run, record `current`, `update-available`, or `unverifiable` exactly as returned. Candidate application and a hosted workflow dispatch require separate authorization; repository simulation is not evidence that either occurred.
+The optional upstream check is not part of `npm run release-check`. If explicitly run, record `current`, `update-available`, or `unverifiable` exactly as returned. Candidate application and a hosted workflow dispatch require separate authorization; repository simulation is not evidence that either occurred.
 
 ## Grok Build live gate
 

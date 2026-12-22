@@ -20,7 +20,7 @@ The generated `skills/design/references/capabilities.md` is the skill's only rou
 
 1. The module must improve website or web-app design work without introducing a competing project-context format.
 2. `PRODUCT.md`, `DESIGN.md`, and `.impeccable/` remain canonical.
-3. No runtime download, dynamic module URL, package installation, unpinned foreign skill, or hidden model/provider routing.
+3. No unpinned runtime download, dynamic module URL, package installation, unpinned foreign skill, or hidden model/provider routing. Only the pinned, SHA-256-verified Impeccable engine binary declared in `upstream/impeccable.pin.json` may be downloaded on demand into the local cache.
 4. Every contribution must exist, be declared by the applicable Agent Plugins, Grok Build, or Codex package contract where required, and be owned by exactly one curated module.
 5. Vendored code needs source/license notices, a pin, hashes, an explicit transformation allowlist, tests, and a maintainer-only sync.
 6. An MCP module must add the real MCP configuration and manifest entry together. Do not add empty MCP scaffolding.

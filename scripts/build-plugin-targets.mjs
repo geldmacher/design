@@ -758,7 +758,7 @@ function packageReadme(host) {
     "",
     "## Install and update",
     "",
-    "Use the [Geldmacher Marketplace](https://github.com/geldmacher/marketplace) when it supports your host, or follow the [verified release ZIP instructions](docs/installation.md#manual-installation). Older local copies and release installs are not removed automatically. See [upgrading from older installs](docs/installation.md#upgrading-from-older-installs). Design requires Node.js 22 or newer.",
+    "Use the [Geldmacher Marketplace](https://github.com/geldmacher/marketplace) when it supports your host, or follow the [verified release ZIP instructions](docs/installation.md#manual-installation). Older local copies and release installs are not removed automatically. See [upgrading from older installs](docs/installation.md#upgrading-from-older-installs). Design requires Node.js 22 or newer. On the first Impeccable engine run for a pinned version, Design downloads only the active OS/architecture binary over HTTPS, verifies its vendored SHA-256 checksum, and caches it locally (see [first-run engine download and local cache](docs/installation.md#first-run-engine-download-and-local-cache)).",
     "",
     host === "cursor"
       ? "Reload the desktop app after installing. On macOS, it may be named `Grok Build.app` or `Cursor.app`. Local plugins use `~/.cursor/plugins/local/`."
@@ -839,6 +839,9 @@ export function buildPluginTargets(outputRoot, sourceRoot = defaultRoot) {
   for (const host of ["agent-plugin", "cursor", "codex", "opencode"]) {
     const destination = join(output, host, plugin);
     for (const item of allowed[host]) copyAllowed(destination, item, projectRoot);
+    if (existsSync(join(destination, "skills/impeccable/scripts/bin"))) {
+      throw new Error(`Packaged ${host} target must not bundle Impeccable binaries.`);
+    }
     projectSelfContainedReferences(destination);
     if (host === "agent-plugin") {
       copyRegular(join(projectRoot, "manifests", "agent-plugin.json"), join(destination, "plugin.json"), projectRoot);

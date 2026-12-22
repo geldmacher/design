@@ -42,11 +42,12 @@ export function verifyEngine({ sourceRoot = root, all = false, run = spawnSync }
   // A verifier may itself be exercised by node --test. Do not inherit its child-runner context.
   const environment = { ...process.env };
   delete environment.NODE_TEST_CONTEXT;
+  const engineCache = environment.GELDMACHER_DESIGN_ENGINE_CACHE_DIR || path.join(home, 'engine-cache');
   let result, cleanupError = null;
   try {
     result = run(process.execPath, ['--test', '--test-reporter=tap', ...tests], {
       cwd: sourceRoot, encoding: 'utf8', timeout: 180000, maxBuffer: 16 * 1024 * 1024, shell: false,
-      env: { ...environment, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, 'codex'), XDG_CONFIG_HOME: path.join(home, 'config'), XDG_CACHE_HOME: path.join(home, 'cache'), XDG_DATA_HOME: path.join(home, 'data'), IMPECCABLE_NO_UPDATE_CHECK: '1', IMPECCABLE_UPDATE_CACHE: path.join(home, 'update.json') },
+      env: { ...environment, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, 'codex'), XDG_CONFIG_HOME: path.join(home, 'config'), XDG_CACHE_HOME: path.join(home, 'cache'), XDG_DATA_HOME: path.join(home, 'data'), GELDMACHER_DESIGN_ENGINE_CACHE_DIR: engineCache, IMPECCABLE_NO_UPDATE_CHECK: '1', IMPECCABLE_UPDATE_CACHE: path.join(home, 'update.json') },
     });
   } catch (error) { result = { status: null, error }; }
   finally {

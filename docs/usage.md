@@ -260,7 +260,7 @@ Use `detect` for a read-only scan of explicit local files or directories:
 $design detect -- src/components app/dashboard
 ```
 
-Keep the `--` separator and name at least one path inside the project. The scan uses the bundled detector even when automatic checks are off. It reports findings by file, with rule IDs, locations, and descriptions, and makes no fixes or configuration changes.
+Keep the `--` separator and name at least one path inside the project. The scan uses the pinned Impeccable detector even when automatic checks are off. It reports findings by file, with rule IDs, locations, and descriptions, and makes no fixes or configuration changes.
 
 “The detector returned no findings” means only that this scan found none of its known issues. It does not establish that a page is usable, accessible, or ready to ship. A failed scan is reported as blocked, not as a successful check.
 

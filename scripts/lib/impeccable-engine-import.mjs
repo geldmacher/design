@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { enginePlatforms, engineFile, engineRelativePath, validateEngine } from '../../src/impeccable-engine.mjs';
+import { enginePlatforms, engineFile, engineCacheRelativePath, validateEngine } from '../../src/impeccable-engine.mjs';
 import { sha256Bytes } from './impeccable-maintenance.mjs';
 
 // Only the explicit candidate preparer calls this network boundary.
@@ -38,7 +38,7 @@ export async function prepareEngine({ version, repository, directory, fetchImpl,
     if (!binaryResponse.ok) throw new Error(`Engine download failed: ${platform}`);
     const bytes = Buffer.from(await binaryResponse.arrayBuffer());
     if (bytes.length !== asset.size || sha256Bytes(bytes) !== sum[0]) throw new Error(`Engine asset bytes differ: ${platform}`);
-    const destination = join(directory, engineRelativePath(platform));
+    const destination = join(directory, engineCacheRelativePath(tag, platform));
     mkdirSync(dirname(destination), { recursive: true });
     writeFileSync(destination, bytes, { mode: 0o755 });
     engine.assets[platform] = { id: asset.id, url, sha256: sum[0], size: bytes.length };

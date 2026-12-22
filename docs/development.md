@@ -33,9 +33,9 @@ In this source checkout, invoke `$update-impeccable` in Codex or `/update-impecc
 
 For `$release-plugin` or `/release-plugin`, follow the [Release Plugin skill](../.agents/skills/release-plugin/SKILL.md), the authority for version selection, preparation, publication, and retry boundaries. [GitHub Release validation](release-validation.md) describes the script and its evidence.
 
-## Bundled native Impeccable engine
+## Pinned native Impeccable engine
 
-Impeccable 4.13.16 uses pinned engine 0.1.51. All three plugin packages include macOS ARM64/x64, Linux ARM64/x64 and Windows x64 binaries. Node.js 22+ remains required by the Design integration. Execution uses only the verified in-package binary; no runtime installation or self-update occurs.
+Impeccable 4.13.16 uses pinned engine 0.1.51. Plugin packages carry the schema-2 provenance pin (`licenses/impeccable-pin.json`) for macOS ARM64/x64, Linux ARM64/x64, and Windows x64 instead of bundling all five binaries. Node.js 22+ remains required by the Design integration. On first execution for a pinned version, the launcher downloads only the active host's matching platform binary over HTTPS from the pinned GitHub release, verifies its exact byte size and SHA-256 checksum against the vendored pin before atomic installation into the OS/XDG local cache (overridable via `GELDMACHER_DESIGN_ENGINE_CACHE_DIR`), and executes only that verified binary. Optional project hooks encountering an empty cache allow edits immediately and trigger a single-flight background download without blocking or restarting on every edit. Unpinned downloads, self-updates, and external `IMPECCABLE_BIN` overrides remain disabled.
 
 Maintainers run `npm run verify:impeccable-engine` for isolated engine, detector, hook and package checks. `npm run release-check` uses the same verifier with `--all`, discovering every test file and running it once; `npm test` and the focused verifier remain independently available. The [verifier](../.agents/skills/verify-impeccable-engine/SKILL.md) reports the native platform exercised and preserves evidence outside the repository. Fresh editor smoke is a separate acceptance step.
 

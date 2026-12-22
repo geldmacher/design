@@ -1,17 +1,19 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 import { screenshot } from './fixtures/captures.mjs';
 import { hashPath } from "../scripts/lib/impeccable-vendor.mjs";
-import { resolveEngine } from '../src/impeccable-engine.mjs';
+import { engineCacheRelativePath, enginePlatformKey, readEnginePin, resolveEngineCacheRoot } from '../src/impeccable-engine.mjs';
 import {
   buildPluginTargets,
   createTargetBuildWorkspace,
   removeTargetBuildWorkspace,
 } from "../scripts/build-plugin-targets.mjs";
+
+const sharedEngineCache = resolveEngineCacheRoot();
 
 function isolatedEnv(home, extra = {}) {
   const env = {
@@ -23,6 +25,7 @@ function isolatedEnv(home, extra = {}) {
     XDG_CACHE_HOME: join(home, "xdg", "cache"),
     XDG_DATA_HOME: join(home, "xdg", "data"),
     XDG_STATE_HOME: join(home, "xdg", "state"),
+    GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache,
     IMPECCABLE_UPDATE_CACHE: join(home, "impeccable", "update-check.json"),
     IMPECCABLE_NO_UPDATE_CHECK: "1",
     ...extra,
@@ -162,21 +165,25 @@ test("built targets run self-contained lifecycle and hook simulations", (t) => {
     assert.equal(status.readiness.state, 'attention');
     assert.equal(status.readiness.context.product.state, 'missing');
     assert.deepEqual(preview.state.readiness, status.readiness);
-    const enginePath = resolveEngine(target).file;
+    const targetPin = readEnginePin(target);
+    const brokenCache = mkdtempSync(join(tmpdir(), "geldmacher-design-broken-engine-"));
+    const brokenBinary = join(brokenCache, engineCacheRelativePath(targetPin.engine.tag, enginePlatformKey()));
+    mkdirSync(dirname(brokenBinary), { recursive: true });
+    writeFileSync(brokenBinary, "corrupted-engine-bytes");
     const failureBaseline = [hashPath(project), hashPath(home)];
-    renameSync(enginePath, `${enginePath}.unavailable`);
     try {
-      const unavailable = runJson(cli, ['--host', host, 'diagnose', '--json'], { cwd: project, env: envFor() });
+      const brokenEnv = envFor({ GELDMACHER_DESIGN_ENGINE_CACHE_DIR: brokenCache });
+      const unavailable = runJson(cli, ['--host', host, 'diagnose', '--json'], { cwd: project, env: brokenEnv });
       assert.equal(unavailable.readiness.state, 'unverified');
       assert.equal(unavailable.readiness.continueWork, true);
       assert.equal(unavailable.readiness.context.product.state, 'unverified');
       assert.ok(unavailable.findings.some(finding => finding.id === 'context-diagnosis-unavailable'));
-      const compact = runJson(cli, ['--host', host, 'diagnose', '--compact', '--json'], { cwd: project, env: envFor() });
+      const compact = runJson(cli, ['--host', host, 'diagnose', '--compact', '--json'], { cwd: project, env: brokenEnv });
       assert.deepEqual(compact, { host, hook: unavailable.hook, readiness: unavailable.readiness });
-      const refused = runJson(cli, ['--host', host, 'setup', '--apply', '--json'], { cwd: project, env: envFor() });
+      const refused = runJson(cli, ['--host', host, 'setup', '--apply', '--json'], { cwd: project, env: brokenEnv });
       assert.equal(refused.blocked, true);
       assert.deepEqual([hashPath(project), hashPath(home)], failureBaseline);
-    } finally { renameSync(`${enginePath}.unavailable`, enginePath); }
+    } finally { rmSync(brokenCache, { recursive: true, force: true }); }
     const beforeDiagnosis = hashPath(project);
     const diagnosis = runJson(cli, ["--host", host, "diagnose", "--json"], { cwd: project, env: envFor({ IMPECCABLE_HOST: host }) });
     const compact = runJson(cli, ['--host', host, 'diagnose', '--compact', '--json'], { cwd: project, env: envFor() });

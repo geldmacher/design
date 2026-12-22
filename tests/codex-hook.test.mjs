@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { evaluateCodexPluginHook } from '../hooks/impeccable-codex-hook.mjs';
+import { resolveEngine, startBackgroundEngineDownload } from '../src/impeccable-engine.mjs';
 
 const pluginRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -80,6 +81,7 @@ test('Codex hook diagnostics are non-blocking and event-correct', (t) => {
 });
 
 test('Codex PostToolUse handles apply_patch, clean passes and findings without blocking', (t) => {
+  resolveEngine(pluginRoot);
   const root = project(true);
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   writeFixture(root, 'src/Clean.jsx', 'export default function Clean() { return <main>Hello</main>; }');
@@ -97,6 +99,7 @@ test('Codex PostToolUse handles apply_patch, clean passes and findings without b
 });
 
 test('Codex Stop reports deferred findings once and then deduplicates them', (t) => {
+  resolveEngine(pluginRoot);
   const root = project(true);
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   writeFixture(
@@ -128,4 +131,73 @@ test('Codex Stop reports deferred findings once and then deduplicates them', (t)
   const secondStop = evaluateCodexPluginHook({ event: stopEvent, pluginRoot });
   assert.equal(secondStop.payload, null);
   assert.equal(secondStop.stdout, '');
+});
+
+test('empty-cache Codex hook retains PostToolUse and Stop immediately and starts one background download', (t) => {
+  const root = project(true);
+  const emptyCache = fs.mkdtempSync(path.join(os.tmpdir(), 'geldmacher-design-codex-empty-cache-'));
+  const blocker = path.join(emptyCache, 'file-blocker');
+  fs.writeFileSync(blocker, 'not-a-dir');
+  t.after(() => {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(emptyCache, { recursive: true, force: true });
+  });
+
+  writeFixture(
+    root,
+    'src/Card.html',
+    '<style>.card { border-left: 4px solid #7c3aed; border-radius: 16px; }</style><div class="card">Hello</div>',
+  );
+
+  const env = { ...process.env, GELDMACHER_DESIGN_ENGINE_CACHE_DIR: path.join(emptyCache, 'cache') };
+  let spawnCalls = 0;
+  const fakeSpawn = () => {
+    spawnCalls += 1;
+    return { pid: process.pid, unref() {} };
+  };
+  const backgroundDownload = (resolvedRoot, opts) => startBackgroundEngineDownload(resolvedRoot, { ...opts, spawnProcess: fakeSpawn });
+
+  const firstPost = evaluateCodexPluginHook({
+    event: postEvent(root, 'src/Card.html', 'Write', 'codex-empty-cache'),
+    pluginRoot,
+    env,
+    backgroundDownload,
+  });
+  assertContext(firstPost, 'PostToolUse');
+  assert.equal(firstPost.diagnostic, true);
+  assert.match(firstPost.payload.hookSpecificOutput.additionalContext, /started downloading in the background/);
+  assert.equal(spawnCalls, 1);
+
+  const secondPost = evaluateCodexPluginHook({
+    event: postEvent(root, 'src/Card.html', 'Write', 'codex-empty-cache'),
+    pluginRoot,
+    env,
+    backgroundDownload,
+  });
+  assertContext(secondPost, 'PostToolUse');
+  assert.equal(secondPost.diagnostic, true);
+  assert.match(secondPost.payload.hookSpecificOutput.additionalContext, /is still downloading in the background/);
+  assert.equal(spawnCalls, 1);
+
+  const stop = evaluateCodexPluginHook({
+    event: { hook_event_name: 'Stop', cwd: root, session_id: 'codex-empty-cache' },
+    pluginRoot,
+    env,
+    backgroundDownload,
+  });
+  assertContext(stop, 'Stop');
+  assert.equal(stop.diagnostic, true);
+  assert.equal(stop.payload.decision, undefined);
+  assert.match(stop.payload.hookSpecificOutput.additionalContext, /is still downloading in the background/);
+  assert.equal(spawnCalls, 1);
+
+  const unwritable = evaluateCodexPluginHook({
+    event: postEvent(root, 'src/Card.html', 'Write', 'codex-empty-cache'),
+    pluginRoot,
+    env: { ...process.env, GELDMACHER_DESIGN_ENGINE_CACHE_DIR: path.join(blocker, 'cache') },
+    backgroundDownload,
+  });
+  assertContext(unwritable, 'PostToolUse');
+  assert.equal(unwritable.diagnostic, true);
+  assert.match(unwritable.payload.hookSpecificOutput.additionalContext, /GELDMACHER_DESIGN_ENGINE_CACHE_DIR/);
 });
