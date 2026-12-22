@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
@@ -48,6 +50,8 @@ for (const full of [false, true]) {
       const cli = join(item.repository, 'scripts/local-plugin-deploy.mjs');
       mkdirSync(join(item.repository, 'scripts', 'lib'), { recursive: true });
       cpSync(new URL('../scripts/local-plugin-deploy.mjs', import.meta.url), cli);
+      const shared = 'skills/design-install-release/scripts';
+      cpSync(new URL(`../${shared}`, import.meta.url), join(item.repository, shared), { recursive: true });
       cpSync(new URL('../scripts/lib/desktop-host.mjs', import.meta.url), join(item.repository, 'scripts/lib/desktop-host.mjs'));
       symlinkSync(fileURLToPath(new URL('../node_modules', import.meta.url)), join(item.repository, 'node_modules'), 'dir');
       const callsPath = join(item.root, 'process-calls.jsonl');
@@ -165,6 +169,133 @@ function backupArtifactPaths(directory) {
 
 function assertNoBackupArtifacts(directory) {
   assert.deepEqual(backupArtifactPaths(directory), []);
+}
+
+for (const operation of ["add", "replace", "remove"]) {
+  test(`OpenCode can recover and update after an interrupted command change (${operation})`, (t) => {
+    const item = fixture();
+    t.after(() => rmSync(item.root, { recursive: true, force: true }));
+    const options = { ...metadata(item.repository), home: item.home, hosts: ["opencode"], env: {} };
+    const paths = deploymentPaths(item.home, plugin);
+    const source = join(item.repository, ".build", "plugins", "opencode", plugin, "commands", "optional.md");
+    const shared = join(paths.opencodeCommands, "optional.md");
+    const installed = join(paths.opencode, "commands", "optional.md");
+    if (operation !== "add") writeFileSync(source, "original");
+    deployPreparedTargets(options);
+    if (operation === "remove") rmSync(source);
+    else writeFileSync(source, "updated");
+    assert.throws(() => deployPreparedTargets({ ...options, simulateFailure: "after-opencode-commands" }),
+      /simulated failure after OpenCode command update/);
+    if (operation === "remove") assert.equal(existsSync(installed), false);
+    else assert.equal(readFileSync(installed, "utf8"), "updated");
+    if (operation === "add") {
+      assert.equal(existsSync(shared), false);
+      assert.equal(deployPreparedTargets({ ...options, dryRun: true }).opencode.command_change, true);
+    } else {
+      assert.equal(readFileSync(shared, "utf8"), "original");
+      for (const dryRun of [true, false]) {
+        assert.throws(() => deployPreparedTargets({ ...options, dryRun }), /incomplete.*optional\.md.*move/i);
+      }
+      writeFileSync(shared, "user edit");
+      assert.throws(() => deployPreparedTargets(options), /incomplete.*optional\.md/i);
+      assert.equal(readFileSync(shared, "utf8"), "user edit");
+      rmSync(shared);
+    }
+    assert.equal(deployPreparedTargets(options).no_op, false);
+    if (operation === "remove") assert.equal(existsSync(shared), false);
+    else assert.equal(readFileSync(shared, "utf8"), "updated");
+    assert.equal(deployPreparedTargets(options).no_op, true);
+    writeFileSync(source, "next release");
+    deployPreparedTargets(options);
+    assert.equal(readFileSync(shared, "utf8"), "next release");
+  });
+}
+
+test("OpenCode uninstall preserves permission changes after planning", { skip: process.platform === "win32" }, (t) => {
+  const item = fixture();
+  t.after(() => rmSync(item.root, { recursive: true, force: true }));
+  const options = { ...metadata(item.repository), home: item.home, hosts: ["opencode"], env: {} };
+  const paths = deploymentPaths(item.home, plugin);
+  deployPreparedTargets(options);
+  const command = join(paths.opencodeCommands, "motion.md");
+  const original = readFileSync(command);
+  const config = readFileSync(paths.opencodeConfig);
+  chmodSync(command, 0o640);
+  const rename = fs.renameSync;
+  const intercepted = t.mock.method(fs, "renameSync", (from, to) => {
+    rename(from, to);
+    if (to === paths.opencodeConfig) chmodSync(command, 0o600);
+  });
+  syncBuiltinESMExports();
+  try {
+    assert.throws(() => uninstallOpenCodeDeployment(options), /changed concurrently/);
+  } finally {
+    intercepted.mock.restore();
+    syncBuiltinESMExports();
+  }
+  assert.equal(fs.statSync(command).mode & 0o777, 0o600);
+  assert.deepEqual(readFileSync(command), original);
+  assert.deepEqual(readFileSync(paths.opencodeConfig), config);
+  assert.equal(existsSync(paths.opencode), true);
+  assert.equal(uninstallOpenCodeDeployment(options).opencode.package_removed, true);
+});
+
+test("OpenCode retires unchanged commands, preserves edits and allows later name reuse", (t) => {
+  const item = fixture();
+  t.after(() => rmSync(item.root, { recursive: true, force: true }));
+  const options = { ...metadata(item.repository), home: item.home, hosts: ["opencode"], env: {} };
+  const paths = deploymentPaths(item.home, plugin);
+  const source = join(item.repository, ".build", "plugins", "opencode", plugin, "commands", "optional.md");
+  const shared = join(paths.opencodeCommands, "optional.md");
+  const installed = join(paths.opencode, "commands", "optional.md");
+  writeFileSync(source, "original");
+  deployPreparedTargets(options);
+  rmSync(source);
+  writeFileSync(shared, "original with user edits");
+  for (const dryRun of [true, false]) {
+    assert.throws(() => deployPreparedTargets({ ...options, dryRun }), /OpenCode command optional\.md/);
+    assert.equal(readFileSync(shared, "utf8"), "original with user edits");
+    assert.equal(readFileSync(installed, "utf8"), "original");
+  }
+  writeFileSync(shared, "original");
+  assert.equal(deployPreparedTargets({ ...options, dryRun: true }).opencode.command_change, true);
+  assert.equal(readFileSync(shared, "utf8"), "original");
+  deployPreparedTargets(options);
+  assert.equal(existsSync(shared), false);
+  assert.equal(deployPreparedTargets(options).no_op, true);
+  writeFileSync(source, "replacement");
+  deployPreparedTargets(options);
+  assert.equal(readFileSync(shared, "utf8"), "replacement");
+  uninstallOpenCodeDeployment(options);
+  assert.equal(existsSync(shared), false);
+});
+
+for (const updating of [false, true]) {
+  test(`Design keeps OpenCode untouched on an earlier swap failure during ${updating ? "update" : "first install"}`, (t) => {
+    const item = fixture();
+    t.after(() => rmSync(item.root, { recursive: true, force: true }));
+    const options = { ...metadata(item.repository), home: item.home, hosts: ["cursor", "opencode"], env: {} };
+    const paths = deploymentPaths(item.home, plugin);
+    const targets = join(item.repository, ".build", "plugins");
+    const shared = join(paths.opencodeCommands, "design.md");
+    const installed = join(paths.opencode, "commands", "design.md");
+    if (updating) deployPreparedTargets(options);
+    const read = (path) => existsSync(path) ? readFileSync(path) : null;
+    const snapshot = () => [paths.opencodeConfig, shared, installed].map(read);
+    const before = snapshot();
+    writeFileSync(join(targets, "cursor", plugin, "payload.txt"), "new cursor package");
+    const command = join(targets, "opencode", plugin, "commands", "design.md");
+    writeFileSync(command, "interrupted release");
+    assert.throws(() => deployPreparedTargets({ ...options, simulateFailure: "after-cursor-swap" }),
+      /simulated failure after cursor swap/);
+    assert.equal(readFileSync(join(paths.cursor, "payload.txt"), "utf8"), "new cursor package");
+    assert.deepEqual(snapshot(), before);
+    writeFileSync(command, "next release");
+    deployPreparedTargets(options);
+    assert.equal(readFileSync(shared, "utf8"), "next release");
+    assert.deepEqual(readFileSync(shared), readFileSync(installed));
+    assertNoBackupArtifacts(item.home);
+  });
 }
 
 function metadata(root) {
@@ -536,7 +667,7 @@ test("a failure after both swaps keeps the new directories and does not create a
       ...options,
       deployedAt: "2026-08-10T12:02:00.000Z",
       simulateFailure: "after-codex-add",
-    }), /stopped after replacing cursor, codex[\s\S]*Reinstall an older GitHub release[\s\S]*simulated failure after Codex add/);
+    }), /stopped after replacing cursor, codex[\s\S]*Reinstall the current GitHub release[\s\S]*simulated failure after Codex add/);
     assert.notEqual(readFileSync(join(paths.cursor, ".local-deploy.json"), "utf8"), oldCursor);
     assert.notEqual(readFileSync(join(paths.codex, ".local-deploy.json"), "utf8"), oldCodex);
     assert.equal(readFileSync(item.marketplace, "utf8"), oldMarketplace);
@@ -621,7 +752,7 @@ test("a Marketplace write failure after replacement stops without a backup direc
         env: codex.env,
         codexLifecycle: codex.lifecycle,
         simulateFailure,
-      }), /stopped after replacing cursor, codex, opencode[\s\S]*Reinstall an older GitHub release[\s\S]*simulated Marketplace/);
+      }), /stopped after replacing cursor, codex, opencode[\s\S]*Reinstall the current GitHub release[\s\S]*simulated Marketplace/);
       const paths = deploymentPaths(item.home, plugin);
       assert.equal(readFileSync(join(paths.cursor, "payload.txt"), "utf8"), "first\n");
       assert.equal(readFileSync(join(paths.codex, "payload.txt"), "utf8"), "first\n");
@@ -649,7 +780,7 @@ test("a partially mutating Codex install failure leaves the new source and repor
       hosts: ["codex"],
       env: codex.env,
       codexLifecycle: codex.lifecycle,
-    }), /stopped after replacing codex[\s\S]*Marketplace entry was updated and left in place[\s\S]*Codex activation was attempted and left in place[\s\S]*Reinstall an older GitHub release[\s\S]*activation exploded after mutation/);
+    }), /stopped after replacing codex[\s\S]*Marketplace entry was updated and left in place[\s\S]*Codex activation was attempted and left in place[\s\S]*Reinstall the current GitHub release[\s\S]*activation exploded after mutation/);
     const paths = deploymentPaths(item.home, plugin);
     assert.equal(readFileSync(join(paths.codex, "payload.txt"), "utf8"), "first\n");
     assert.notEqual(readFileSync(item.marketplace, "utf8"), marketplaceBefore);
@@ -678,7 +809,7 @@ test("a failure after Codex activation does not restore the previous registratio
     }), (error) => {
       assert.equal(error instanceof AggregateError, false);
       assert.match(error.message, /stopped after replacing codex/);
-      assert.match(error.message, /Reinstall an older GitHub release/);
+      assert.match(error.message, /Reinstall the current GitHub release/);
       assert.match(error.message, /simulated failure after Codex add/);
       assert.doesNotMatch(error.message, /restore exploded|verification exploded/);
       return true;
@@ -703,7 +834,7 @@ test("the production Codex lifecycle leaves a failed first install in place", ()
       hosts: ["codex"],
       env: codex.env,
       codexBinary: codex.binary,
-    }), /stopped after replacing codex[\s\S]*Reinstall an older GitHub release[\s\S]*fixture activation failed after mutation/);
+    }), /stopped after replacing codex[\s\S]*Reinstall the current GitHub release[\s\S]*fixture activation failed after mutation/);
     const state = codex.readState();
     assert.equal(state.installed.version.includes("+local.codex."), true);
     assert.deepEqual(state.events.map((event) => event.action), ["add"]);
@@ -737,7 +868,7 @@ test("the production Codex lifecycle leaves a failed update in place", () => {
       ...options,
       deployedAt: "2026-08-10T12:01:00.000Z",
       simulateFailure: "after-codex-add",
-    }), /stopped after replacing codex[\s\S]*Reinstall an older GitHub release[\s\S]*simulated failure after Codex add/);
+    }), /stopped after replacing codex[\s\S]*Reinstall the current GitHub release[\s\S]*simulated failure after Codex add/);
     const state = codex.readState();
     assert.notEqual(state.installed.version, first.targets.codex.local_version);
     assert.deepEqual(state.events.map((event) => event.action), ["add", "add"]);
@@ -928,17 +1059,117 @@ test("OpenCode uninstall removes JSONC registrations while preserving all commen
   }
 });
 
+function installPreviousCommand(item) {
+  const options = { ...metadata(item.repository), home: item.home, hosts: ["opencode"], env: {} };
+  const source = join(item.repository, ".build", "plugins", "opencode", plugin, "commands", "design.md");
+  const next = readFileSync(source, "utf8");
+  const previous = next.replace(/^description: .*$/m, 'description: "Previous version"');
+  writeFileSync(source, previous);
+  deployPreparedTargets(options);
+  writeFileSync(source, next);
+  return { options, previous, next };
+}
+
+test("OpenCode updates an unchanged installed command and then leaves it alone", (t) => {
+  const item = fixture();
+  t.after(() => rmSync(item.root, { recursive: true, force: true }));
+  const paths = deploymentPaths(item.home, plugin);
+  const { options, previous, next } = installPreviousCommand(item);
+  const shared = join(paths.opencodeCommands, "design.md");
+  assert.equal(deployPreparedTargets({ ...options, dryRun: true }).opencode.command_change, true);
+  assert.equal(readFileSync(shared, "utf8"), previous);
+  deployPreparedTargets(options);
+  assert.equal(readFileSync(shared, "utf8"), next);
+  assert.equal(readFileSync(join(paths.opencode, "commands", "design.md"), "utf8"), next);
+  assert.equal(deployPreparedTargets(options).no_op, true);
+});
+
+test("OpenCode rejects preview and deployment when a generated command has local edits", (t) => {
+  const item = fixture();
+  t.after(() => rmSync(item.root, { recursive: true, force: true }));
+  const paths = deploymentPaths(item.home, plugin);
+  const { options, previous } = installPreviousCommand(item);
+  const shared = join(paths.opencodeCommands, "design.md");
+  const config = readFileSync(paths.opencodeConfig);
+  const edited = previous + "\nKeep my local instructions.\n";
+  writeFileSync(shared, edited);
+  for (const dryRun of [true, false]) {
+    assert.throws(() => deployPreparedTargets({ ...options, dryRun }), /OpenCode command design\.md already exists/);
+    assert.equal(readFileSync(shared, "utf8"), edited);
+    assert.equal(readFileSync(join(paths.opencode, "commands", "design.md"), "utf8"), previous);
+    assert.deepEqual(readFileSync(paths.opencodeConfig), config);
+  }
+});
+
+test("OpenCode uninstall keeps an edited command even with its generated text intact", (t) => {
+  const item = fixture();
+  t.after(() => rmSync(item.root, { recursive: true, force: true }));
+  const paths = deploymentPaths(item.home, plugin);
+  const { options, previous } = installPreviousCommand(item);
+  const shared = join(paths.opencodeCommands, "design.md");
+  const edited = previous + "\nKeep my local instructions.\n";
+  writeFileSync(shared, edited);
+  const removed = uninstallOpenCodeDeployment(options);
+  assert.equal(removed.opencode.commands_removed.includes("design.md"), false);
+  assert.equal(removed.opencode.package_removed, true);
+  assert.equal(readFileSync(shared, "utf8"), edited);
+  assert.throws(() => deployPreparedTargets(options), /OpenCode command design\.md already exists/);
+  assert.equal(existsSync(paths.opencode), false);
+  assert.equal(readFileSync(shared, "utf8"), edited);
+});
+
+test("local deploy preserves concurrent OpenCode edits during recovery and still restores other commands", (t) => {
+  const item = fixture();
+  t.after(() => rmSync(item.root, { recursive: true, force: true }));
+  const paths = deploymentPaths(item.home, plugin);
+  const target = join(paths.opencodeCommands, "extra.md");
+  const other = join(paths.opencodeCommands, "design.md");
+  const { previous: original } = installPreviousCommand(item);
+  const config = '{"theme":"concurrent"}\n';
+  mkdirSync(paths.opencodeCommands, { recursive: true });
+  writeFileSync(paths.opencodeConfig, '{"theme":"prior"}\n');
+  chmodSync(other, 0o640);
+  writeFileSync(join(item.repository, ".build", "plugins", "opencode", plugin, "commands", "extra.md"), "new\n");
+  const rename = fs.renameSync;
+  // Simulate another writer immediately after the command reaches its final path.
+  const intercepted = t.mock.method(fs, "renameSync", (from, to) => {
+    rename(from, to);
+    if (to === target) {
+      writeFileSync(paths.opencodeConfig, config);
+      writeFileSync(target, "user edit\n");
+    }
+  });
+  syncBuiltinESMExports();
+  try {
+    assert.throws(() => deployPreparedTargets({
+      ...metadata(item.repository), home: item.home, hosts: ["opencode"], env: {},
+      deployedAt: "2026-08-10T12:00:00.000Z", simulateFailure: "after-opencode-commands",
+    }), (error) => {
+      assert.match(error.message, /simulated failure after OpenCode command update/);
+      assert.ok(error.message.includes(paths.opencodeConfig));
+      assert.ok(error.message.includes(target));
+      return true;
+    });
+  } finally {
+    intercepted.mock.restore();
+    syncBuiltinESMExports();
+  }
+  assert.equal(readFileSync(paths.opencodeConfig, "utf8"), config);
+  assert.equal(readFileSync(target, "utf8"), "user edit\n");
+  assert.equal(readFileSync(other, "utf8"), original);
+  if (process.platform !== "win32") assert.equal(fs.statSync(other).mode & 0o777, 0o640);
+  assertNoBackupArtifacts(item.home);
+});
+
 test("failed OpenCode deploy restores the shared config and replaced command from memory", () => {
   const item = fixture();
   try {
     const env = { XDG_CONFIG_HOME: join(item.home, ".config") };
     const paths = deploymentPaths(item.home, plugin);
-    mkdirSync(dirnameOf(paths.opencodeConfig), { recursive: true });
+    const { previous, next } = installPreviousCommand(item);
+    rmSync(join(paths.opencodeCommands, "impeccable.md"));
     const original = `${JSON.stringify({ model: "keep", skills: ["/opt/geldmacher-workflow/skills", "/opt/geldmacher-efficiency/skills"] }, null, 2)}\n`;
     writeFileSync(paths.opencodeConfig, original);
-    mkdirSync(paths.opencodeCommands, { recursive: true });
-    const previous = "Load the `design` skill and apply it to the current request.\nprevious\n";
-    writeFileSync(join(paths.opencodeCommands, "design.md"), previous);
     writeFileSync(join(paths.opencodeCommands, "plan-work.md"), "workflow command\n");
     assert.throws(() => deployPreparedTargets({
       ...metadata(item.repository),
@@ -947,11 +1178,11 @@ test("failed OpenCode deploy restores the shared config and replaced command fro
       env,
       deployedAt: "2026-08-10T12:00:00.000Z",
       simulateFailure: "after-opencode-commands",
-    }), /restored from memory[\s\S]*Nothing was copied to disk[\s\S]*previous plugin directory is unchanged/);
+    }), /stopped after replacing opencode[\s\S]*restored from memory[\s\S]*Reinstall the current GitHub release[\s\S]*simulated failure after OpenCode command update/);
     assert.equal(readFileSync(paths.opencodeConfig, "utf8"), original);
     assert.equal(readFileSync(join(paths.opencodeCommands, "design.md"), "utf8"), previous);
     assert.equal(existsSync(join(paths.opencodeCommands, "impeccable.md")), false);
-    assert.equal(existsSync(paths.opencode), false);
+    assert.equal(readFileSync(join(paths.opencode, "commands", "design.md"), "utf8"), next);
     assert.equal(readFileSync(join(paths.opencodeCommands, "plan-work.md"), "utf8"), "workflow command\n");
     assert.equal(existsSync(join(item.home, ".config", "opencode", ".local-deploy-backups")), false);
     assert.equal(existsSync(paths.opencodeConfig + ".geldmacher-design-backup"), false);
@@ -1048,7 +1279,7 @@ test("OpenCode refuses a foreign command and a custom config directory without w
       home: item.home,
       hosts: ["opencode"],
       env: {},
-    }), /not a Design command/);
+    }), /OpenCode command design\.md already exists and does not belong to geldmacher-design/);
     assert.equal(readFileSync(join(paths.opencodeCommands, "design.md"), "utf8"), "user command\n");
     assert.equal(existsSync(paths.opencodeConfig), false);
     assert.equal(existsSync(paths.opencode), false);

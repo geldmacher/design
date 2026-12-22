@@ -22,6 +22,26 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { applyEdits, createScanner, findNodeAtLocation, parse as parseJsonc, parseTree, SyntaxKind } from "jsonc-parser";
 import { desktopReloadInstruction } from "./lib/desktop-host.mjs";
+import {
+  applyOpenCodeChanges,
+  assertStandardOpenCodeConfig,
+  assertUnchanged,
+  atomicWrite as writeSharedFile,
+  beginOpenCodeSwap,
+  checkPendingOpenCodeCommands,
+  commandSourcesFromPackage,
+  finishOpenCodeRegistration,
+  expandOpenCodePath,
+  openCodeCommandsCurrent,
+  openCodeSkillRegistered,
+  openCodeSkillsPath,
+  planOpenCodeChanges,
+  readSharedFile,
+  rollbackOpenCodeChanges,
+  updateOpenCodeDocument,
+} from "../skills/design-install-release/scripts/opencode-config.mjs";
+
+export { openCodeSkillRegistered, openCodeSkillsPath, updateOpenCodeDocument };
 
 export const RECEIPT_NAME = ".local-deploy.json";
 export const HOSTS = ["cursor", "codex", "opencode"];
@@ -207,152 +227,60 @@ export function deploymentPaths(home, plugin) {
   };
 }
 
-function assertOpenCodeConfigDirectory(home, env) {
-  const supported = resolve(home, ".config", "opencode");
-  const configured = resolve(env.OPENCODE_CONFIG_DIR ?? join(env.XDG_CONFIG_HOME || join(resolve(home), ".config"), "opencode"));
-  if (configured !== supported) {
-    const variable = env.OPENCODE_CONFIG_DIR !== undefined ? "OPENCODE_CONFIG_DIR" : "XDG_CONFIG_HOME";
-    throw new Error(`unsupported OpenCode configuration directory from ${variable}: ${configured}; local deployment supports ${supported}`);
-  }
-}
-
-function expandOpenCodePath(entry, home) {
-  const text = String(entry).replaceAll("\\", "/");
-  if (text.startsWith("~/")) return slash(resolve(home, text.slice(2)));
-  return slash(resolve(text));
-}
-
-export function openCodeSkillsPath(home, plugin) {
-  return slash(resolve(deploymentPaths(home, plugin).opencode, "skills"));
-}
-
-export function openCodeSkillRegistered(document, skillsPath, home) {
-  return Array.isArray(document?.skills) && document.skills.some((entry) => typeof entry === "string" && expandOpenCodePath(entry, home) === skillsPath);
-}
-
-export function updateOpenCodeDocument(document, skillsPath, home = undefined) {
-  if (document !== null && (typeof document !== "object" || Array.isArray(document))) {
-    throw new Error("OpenCode config must be a JSON object");
-  }
-  const next = document === null ? { $schema: "https://opencode.ai/config.json" } : structuredClone(document);
-  if (next.skills === undefined) next.skills = [];
-  if (!Array.isArray(next.skills) || next.skills.some((entry) => typeof entry !== "string")) {
-    throw new Error("OpenCode skills entries must be strings");
-  }
-  const present = next.skills.some((entry) => entry === skillsPath || (home !== undefined && expandOpenCodePath(entry, home) === skillsPath));
-  if (!present) next.skills = [...next.skills, skillsPath];
-  return next;
-}
-
-function designCommand(name, text) {
-  return text.includes(`Load the \`${name.slice(0, -3)}\` skill and apply it to the current request.`);
-}
-
-function openCodeCommandPlan(packageRoot, commandsDir) {
-  const sourceDir = join(packageRoot, "commands");
-  if (!existsSync(sourceDir)) throw new Error("OpenCode package is missing commands");
-  const names = readdirSync(sourceDir).filter((name) => name.endsWith(".md")).sort();
-  if (names.length === 0) throw new Error("OpenCode package is missing commands");
-  const files = names.map((name) => {
-    const source = readFileSync(join(sourceDir, name), "utf8");
-    const destination = join(commandsDir, name);
-    if (lstatExists(destination)) {
-      const stat = lstatSync(destination);
-      if (stat.isSymbolicLink()) throw new Error(`OpenCode command is a symlink: ${destination}`);
-      if (!stat.isFile()) throw new Error(`OpenCode command is not a file: ${destination}`);
-    }
-    const current = lstatExists(destination) ? readFileSync(destination, "utf8") : null;
-    if (current !== null && current !== source && !designCommand(name, current)) {
-      throw new Error(`OpenCode command ${name} already exists and is not a Design command. ${OPENCODE_SHARED_CONFIG_RULE}`);
-    }
-    return { name, destination, source, current, change: current !== source };
-  });
-  return { files, change: files.some((file) => file.change) };
-}
-
 function readOpenCodeConfigFiles(paths) {
   for (const path of [paths.opencodeConfig, paths.opencodeConfigComments]) {
     if (lstatExists(path) && lstatSync(path).isSymbolicLink()) throw new Error(`OpenCode config escaped through a symlink: ${path}`);
   }
-  const jsonPresent = lstatExists(paths.opencodeConfig);
-  const original = jsonPresent ? readFileSync(paths.opencodeConfig) : null;
-  const json = original === null ? null : JSON.parse(original.toString("utf8"));
-  const originalComments = lstatExists(paths.opencodeConfigComments) ? readFileSync(paths.opencodeConfigComments) : null;
+  const original = readSharedFile(paths.home, paths.opencodeConfig);
+  const json = original.bytes === null ? null : JSON.parse(original.bytes.toString("utf8"));
+  const originalComments = readSharedFile(paths.home, paths.opencodeConfigComments);
   let jsonc = null;
-  if (originalComments !== null) {
+  if (originalComments.bytes !== null) {
     const errors = [];
-    jsonc = parseJsonc(originalComments.toString("utf8"), errors, { allowTrailingComma: true });
+    jsonc = parseJsonc(originalComments.bytes.toString("utf8"), errors, { allowTrailingComma: true });
     if (errors.length) throw new Error(`invalid OpenCode JSONC: ${paths.opencodeConfigComments}`);
     if (jsonc === null || typeof jsonc !== "object" || Array.isArray(jsonc)) throw new Error(`OpenCode config must be a JSON object: ${paths.opencodeConfigComments}`);
   }
   return { json, jsonc, original, originalComments };
 }
 
-function openCodeConfigPlan(paths, home) {
+function openCodeRegistration(paths, home) {
   const skillsPath = openCodeSkillsPath(home, basename(paths.opencode));
-  const { json, jsonc, original } = readOpenCodeConfigFiles(paths);
+  const { json, jsonc } = readOpenCodeConfigFiles(paths);
   const registered = openCodeSkillRegistered(json, skillsPath, home) || openCodeSkillRegistered(jsonc, skillsPath, home);
-  const bytes = registered ? null : Buffer.from(`${JSON.stringify(updateOpenCodeDocument(json, skillsPath, home), null, 2)}\n`);
-  return { skillsPath, registered, bytes, original };
+  if (!registered) updateOpenCodeDocument(json, skillsPath, home); // Validate that registration is possible without writing.
+  return { skillsPath, registered };
 }
 
 function assertOpenCodePath(path, home) {
   assertDestination(path, path, home);
 }
 
+function changeOpenCodeFile(written, home, path, { bytes, mode }, next) {
+  if (next === null) {
+    assertUnchanged(home, path, { bytes, mode });
+    rmSync(path, { force: true });
+  } else {
+    writeSharedFile(home, path, next, { bytes, mode });
+  }
+  written.push({ home, path, bytes, mode, expected: { bytes: next, mode: next === null ? null : mode ?? 0o600 } });
+}
+
 function revertSharedConfigFiles(entries) {
   const errors = [];
-  for (const entry of [...entries].reverse()) {
+  for (const { home, path, bytes, mode, expected } of [...entries].reverse()) {
     try {
-      if (lstatExists(entry.path) && lstatSync(entry.path).isSymbolicLink()) {
-        throw new Error(`shared config restore target is a symlink: ${entry.path}`);
-      }
-      if (entry.existed) {
-        if (entry.bytes === null || entry.bytes === undefined) throw new Error(`shared config restore is missing the original bytes for ${entry.path}`);
-        atomicWrite(entry.path, entry.bytes);
-      } else if (lstatExists(entry.path)) {
-        rmSync(entry.path, { force: true });
+      if (bytes === null) {
+        assertUnchanged(home, path, expected);
+        rmSync(path, { force: true });
+      } else {
+        writeSharedFile(home, path, bytes, expected, mode);
       }
     } catch (error) {
       errors.push(error);
     }
   }
   return errors;
-}
-
-function restoreSharedConfigOrThrow(entries, error) {
-  const restoreErrors = revertSharedConfigFiles(entries);
-  if (restoreErrors.length > 0) {
-    throw new AggregateError(
-      [error, ...restoreErrors],
-      `OpenCode shared config write failed and restoring it from memory was incomplete: ${error.message}; ${restoreErrors.map((item) => item.message).join("; ")}`,
-      { cause: error },
-    );
-  }
-  throw new Error(`OpenCode shared config write failed and was restored from memory: ${error.message}. Nothing was copied to disk.`, { cause: error });
-}
-
-function installOpenCodeSharedConfig({ paths, opencodeConfig, opencodeCommands, simulateFailure }) {
-  const written = [];
-  try {
-    if (!opencodeConfig.registered) {
-      atomicWrite(paths.opencodeConfig, opencodeConfig.bytes);
-      written.push({ path: paths.opencodeConfig, existed: opencodeConfig.original !== null, bytes: opencodeConfig.original });
-    }
-    if (simulateFailure === "after-opencode-config") throw new Error("simulated failure after OpenCode config update");
-    if (opencodeCommands.files.some((file) => file.change)) mkdirSync(paths.opencodeCommands, { recursive: true });
-    for (const file of opencodeCommands.files.filter((item) => item.change)) {
-      atomicWrite(file.destination, Buffer.from(file.source));
-      written.push({
-        path: file.destination,
-        existed: file.current !== null,
-        bytes: file.current === null ? null : Buffer.from(file.current),
-      });
-    }
-    if (simulateFailure === "after-opencode-commands") throw new Error("simulated failure after OpenCode command update");
-  } catch (error) {
-    restoreSharedConfigOrThrow(written, error);
-  }
 }
 
 function ownedOpenCodeCommands(packageRoot, plugin) {
@@ -397,7 +325,7 @@ function planOpenCodeRemoval(paths, home, plugin, commandNames) {
   const { json, jsonc, original, originalComments } = readOpenCodeConfigFiles(paths);
   const removed = [];
   const configs = [];
-  for (const [path, document, bytes] of [[paths.opencodeConfig, json, original], [paths.opencodeConfigComments, jsonc, originalComments]]) {
+  for (const [path, document, current] of [[paths.opencodeConfig, json, original], [paths.opencodeConfigComments, jsonc, originalComments]]) {
     if (document === null) continue;
     if (typeof document !== "object" || Array.isArray(document)) throw new Error("OpenCode config must be a JSON object");
     if (document.skills !== undefined && (!Array.isArray(document.skills) || document.skills.some((entry) => typeof entry !== "string"))) {
@@ -413,32 +341,31 @@ function planOpenCodeRemoval(paths, home, plugin, commandNames) {
       });
       if (indexes.length) {
         const nextBytes = path === paths.opencodeConfigComments
-          ? Buffer.from(removeOpenCodeJsoncSkills(bytes.toString("utf8"), indexes))
+          ? Buffer.from(removeOpenCodeJsoncSkills(current.bytes.toString("utf8"), indexes))
           : Buffer.from(`${JSON.stringify({ ...document, skills }, null, 2)}\n`);
-        configs.push({ path, original: bytes, nextBytes });
+        configs.push({ path, original: current, nextBytes });
       }
     }
   }
   const commands = [];
   for (const name of commandNames) {
     const destination = join(paths.opencodeCommands, name);
-    if (!lstatExists(destination)) continue;
-    const stat = lstatSync(destination);
-    if (stat.isSymbolicLink()) throw new Error(`OpenCode command is a symlink: ${destination}`);
-    if (!stat.isFile()) throw new Error(`OpenCode command is not a file: ${destination}`);
-    if (!designCommand(name, readFileSync(destination, "utf8"))) continue;
-    commands.push({ name, destination, bytes: readFileSync(destination) });
+    const current = readSharedFile(home, destination);
+    if (current.bytes === null) continue;
+    const installed = readSharedFile(home, join(paths.opencode, "commands", name));
+    if (installed.bytes?.equals(current.bytes)) commands.push({ name, destination, current });
   }
   return { skillsPath, removed, configs, commands, jsoncRegistered: openCodeSkillRegistered(jsonc, skillsPath, home) };
 }
 
 export function uninstallOpenCodeDeployment({ plugin, home, env = process.env } = {}) {
   if (!plugin || typeof plugin !== "string") throw new Error("OpenCode uninstall requires a plugin name");
-  assertOpenCodeConfigDirectory(home, env);
+  assertStandardOpenCodeConfig(home, env);
   const paths = deploymentPaths(home, plugin);
   assertOpenCodePath(paths.opencodeConfig, paths.home);
   assertOpenCodePath(join(paths.opencodeCommands, "command.md"), paths.home);
   const owned = ownedOpenCodeCommands(paths.opencode, plugin);
+  checkPendingOpenCodeCommands(paths.home, plugin);
   const plan = planOpenCodeRemoval(paths, paths.home, plugin, owned.names);
   const result = {
     plugin,
@@ -458,12 +385,10 @@ export function uninstallOpenCodeDeployment({ plugin, home, env = process.env } 
   let packageRemoved = false;
   try {
     for (const config of plan.configs) {
-      atomicWrite(config.path, config.nextBytes);
-      written.push({ path: config.path, existed: true, bytes: config.original });
+      changeOpenCodeFile(written, paths.home, config.path, config.original, config.nextBytes);
     }
     for (const file of plan.commands) {
-      rmSync(file.destination, { force: true });
-      written.push({ path: file.destination, existed: true, bytes: file.bytes });
+      changeOpenCodeFile(written, paths.home, file.destination, file.current, null);
     }
     const { json, jsonc } = readOpenCodeConfigFiles(paths);
     if (openCodeSkillRegistered(json, plan.skillsPath, paths.home) || openCodeSkillRegistered(jsonc, plan.skillsPath, paths.home)) {
@@ -479,7 +404,7 @@ export function uninstallOpenCodeDeployment({ plugin, home, env = process.env } 
   } catch (error) {
     const restoreErrors = revertSharedConfigFiles(written);
     const packageNote = packageRemoved
-      ? ` The OpenCode package at ${paths.opencode} was removed. Reinstall an older GitHub release to recover it.`
+      ? ` The OpenCode package at ${paths.opencode} was removed. Reinstall the current GitHub release to recover it.`
       : "";
     if (restoreErrors.length > 0) {
       throw new AggregateError(
@@ -684,7 +609,7 @@ function replaceInstalledDirectory(destination, payload, { host, previous }) {
     const detail = previous
       ? `the previous ${host} install at ${destination} was removed and the new plugin could not be moved into place`
       : `the new ${host} plugin could not be moved into place at ${destination}`;
-    throw new Error(`${detail}: ${error.message}. Reinstall an older GitHub release to recover.`, { cause: error });
+    throw new Error(`${detail}: ${error.message}. Reinstall the current GitHub release to recover.`, { cause: error });
   }
 }
 
@@ -840,7 +765,6 @@ export function deployPreparedTargets({
   if (selectedHosts.length === 0 || selectedHosts.some((host) => !HOSTS.includes(host))) {
     throw new Error(`deployment hosts must be one or more of: ${HOSTS.join(", ")}`);
   }
-  if (selectedHosts.includes("opencode")) assertOpenCodeConfigDirectory(home, env);
   const paths = deploymentPaths(home, plugin);
   for (const host of selectedHosts) assertDestination(paths[host], paths[host], paths.home);
   const metadata = prepareMetadata({ root, plugin, baseVersion, gitHead, gitDirty, deployedAt });
@@ -849,14 +773,9 @@ export function deployPreparedTargets({
   let marketplaceBytes = null;
   let marketplaceChanged = false;
   let codexBefore = { current: true, skipped: true };
-  let opencodeConfig = null;
-  let opencodeCommands = null;
-  if (selectedHosts.includes("opencode")) {
-    assertDestination(paths.opencodeConfig, paths.opencodeConfig, paths.home);
-    assertDestination(join(paths.opencodeCommands, "command.md"), join(paths.opencodeCommands, "command.md"), paths.home);
-    opencodeConfig = openCodeConfigPlan(paths, home);
-    opencodeCommands = openCodeCommandPlan(metadata.opencode.path, paths.opencodeCommands);
-  }
+  const opencodePlan = selectedHosts.includes("opencode")
+    ? planOpenCodeChanges({ home: paths.home, plugin, env, commandSources: commandSourcesFromPackage(metadata.opencode.path) })
+    : null;
   if (selectedHosts.includes("codex")) {
     marketplaceOriginal = lstatExists(paths.marketplace) ? readFileSync(paths.marketplace) : null;
     const marketplace = updateMarketplaceDocument(marketplaceOriginal ? JSON.parse(marketplaceOriginal) : null, plugin, paths.marketplaceSource);
@@ -895,34 +814,31 @@ export function deployPreparedTargets({
     opencode: selectedHosts.includes("opencode")
       ? {
         config: paths.opencodeConfig,
-        skills: opencodeConfig.skillsPath,
-        config_change: !opencodeConfig.registered,
+        skills: opencodePlan.skillsPath,
+        config_change: opencodePlan.config.change,
         commands: paths.opencodeCommands,
-        command_change: opencodeCommands.change,
+        command_change: opencodePlan.commands.change,
         rule: OPENCODE_SHARED_CONFIG_RULE,
       }
       : null,
   };
   if (dryRun) return plan;
   const codexCurrent = !selectedHosts.includes("codex") || (!marketplaceChanged && codexBefore.current);
-  const opencodeCurrent = !selectedHosts.includes("opencode") || (opencodeConfig.registered && !opencodeCommands.change);
-  if (changedHosts.length === 0 && codexCurrent && opencodeCurrent) return { ...plan, no_op: true };
+  const opencodeCurrent = !opencodePlan || (!opencodePlan.config.change && !opencodePlan.commands.change);
+  if (changedHosts.length === 0 && codexCurrent && opencodeCurrent && !opencodePlan?.pending) return { ...plan, no_op: true };
 
   const staged = {};
   const swapped = [];
   let marketplaceWritten = false;
-  let opencodeApplied = false;
+  const opencodeApplied = {};
   let codexActivationAttempted = false;
   let deploymentResult = null;
   try {
     for (const host of changedHosts) staged[host] = stageTarget(metadata[host].path, paths[host], metadata[host], { simulateFailure });
     if (simulateFailure === "after-stage") throw new Error("simulated failure after stage");
-    if (selectedHosts.includes("opencode") && (!opencodeConfig.registered || opencodeCommands.change)) {
-      installOpenCodeSharedConfig({ paths, opencodeConfig, opencodeCommands, simulateFailure });
-      opencodeApplied = true;
-    }
     for (const host of changedHosts) {
       const destination = paths[host];
+      if (host === "opencode") beginOpenCodeSwap(opencodePlan);
       const previous = existingBundle(destination, { plugin, host });
       if (previous) swapped.push({ host, destination });
       replaceInstalledDirectory(destination, staged[host].payload, { host, previous });
@@ -934,6 +850,16 @@ export function deployPreparedTargets({
       marketplaceWritten = true;
     }
     if (simulateFailure === "after-marketplace") throw new Error("simulated failure after Marketplace update");
+    if (opencodePlan && !opencodeCurrent) {
+      applyOpenCodeChanges(opencodePlan, opencodeApplied, {
+        afterConfig() {
+          if (simulateFailure === "after-opencode-config") throw new Error("simulated failure after OpenCode config update");
+        },
+        afterCommands() {
+          if (simulateFailure === "after-opencode-commands") throw new Error("simulated failure after OpenCode command update");
+        },
+      });
+    }
     let codex = null;
     if (selectedHosts.includes("codex")) {
       codexActivationAttempted = true;
@@ -960,9 +886,9 @@ export function deployPreparedTargets({
       if (!state.current) throw new Error(`${item.host} target failed post-swap verification`);
     }
     if (selectedHosts.includes("opencode")) {
-      const config = openCodeConfigPlan(paths, home);
-      const commands = openCodeCommandPlan(paths.opencode, paths.opencodeCommands);
-      if (!config.registered || commands.change) throw new Error("OpenCode registration failed post-deploy verification");
+      const config = openCodeRegistration(paths, home);
+      if (!config.registered || !openCodeCommandsCurrent(opencodePlan)) throw new Error("OpenCode registration failed post-deploy verification");
+      finishOpenCodeRegistration(opencodePlan);
     }
     deploymentResult = {
       ...plan,
@@ -971,8 +897,16 @@ export function deployPreparedTargets({
       opencode: plan.opencode,
     };
   } catch (error) {
+    let configNote = "";
+    if (opencodeApplied.writes?.length) {
+      try {
+        rollbackOpenCodeChanges(opencodeApplied, { home: paths.home, plugin });
+        configNote = " Shared OpenCode files were restored from memory.";
+      } catch (restoreError) {
+        configNote = ` OpenCode recovery was incomplete: ${restoreError.message}`;
+      }
+    }
     if (swapped.length === 0) {
-      const configNote = opencodeApplied ? " Shared OpenCode config was updated and left in place." : "";
       throw new Error(
         `local plugin deployment stopped before replacing the installed plugin: ${error.message} The previous plugin directory is unchanged.${configNote}`,
         { cause: error },
@@ -980,12 +914,11 @@ export function deployPreparedTargets({
     }
     const replaced = swapped.map((item) => item.host).join(", ");
     const changes = [];
-    if (opencodeApplied) changes.push("shared OpenCode config was updated and left in place");
     if (marketplaceWritten) changes.push("the personal Marketplace entry was updated and left in place");
     if (codexActivationAttempted) changes.push("Codex activation was attempted and left in place");
     const also = changes.length ? ` ${changes.join("; ")}.` : "";
     throw new Error(
-      `local plugin deployment stopped after replacing ${replaced}. Previous plugin directories were not kept.${also} Reinstall an older GitHub release to recover. Original failure: ${error.message}`,
+      `local plugin deployment stopped after replacing ${replaced}. Previous plugin directories were not kept.${configNote}${also} Reinstall the current GitHub release to recover. Original failure: ${error.message}`,
       { cause: error },
     );
   } finally {
@@ -1026,7 +959,7 @@ export async function deploymentStatus({ root = repositoryRoot, home = process.e
   if (selectedHosts.length === 0 || selectedHosts.some((host) => !HOSTS.includes(host))) {
     throw new Error(`status hosts must be one or more of: ${HOSTS.join(", ")}`);
   }
-  if (selectedHosts.includes("opencode")) assertOpenCodeConfigDirectory(home, env);
+  if (selectedHosts.includes("opencode")) assertStandardOpenCodeConfig(home, env);
   const packageManifest = readJson(join(root, "package.json"));
   const cursorManifest = readJson(join(root, ".cursor-plugin", "plugin.json"));
   const plugin = cursorManifest.name;
@@ -1054,7 +987,8 @@ export async function deploymentStatus({ root = repositoryRoot, home = process.e
   }
   let opencode = null;
   if (selectedHosts.includes("opencode")) {
-    const plan = openCodeConfigPlan(paths, home);
+    checkPendingOpenCodeCommands(paths.home, plugin);
+    const plan = openCodeRegistration(paths, home);
     const commandsCurrent = expected.opencode.commands && Object.entries(expected.opencode.commands).every(([name, text]) => {
       const destination = join(paths.opencodeCommands, name);
       return lstatExists(destination) && !lstatSync(destination).isSymbolicLink() && readFileSync(destination, "utf8") === text;
@@ -1130,7 +1064,7 @@ async function main() {
   }
   if (command === "uninstall") {
     parseUninstallArguments(args);
-    assertOpenCodeConfigDirectory(home, process.env);
+    assertStandardOpenCodeConfig(home, process.env);
     const cursorManifest = readJson(join(repositoryRoot, ".cursor-plugin", "plugin.json"));
     const result = uninstallOpenCodeDeployment({ plugin: cursorManifest.name, home, env: process.env });
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);

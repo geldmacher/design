@@ -1,5 +1,7 @@
 # Release checklist
 
+Before packaging and publication, require both `npm run release-check` and `git diff --check`. Stop on either failure.
+
 ## Repository gate
 
 - [ ] Node 22 or newer is active.
@@ -23,7 +25,7 @@
 - [ ] All three target packages expose the explicit local `design detect -- <target...>` scan through the same bundled runtime facade and versioned JSON envelope.
 - [ ] Detector fixtures cover no-findings, primary, advisory-only, config and inline waivers, missing targets, URLs, missing/outside/symlinked paths, runtime failure, timeout, invalid JSON, and exit-code mismatch without project writes.
 - [ ] Runtime subprocesses override home, Codex, local-plugin, XDG, and Impeccable update-cache paths with fixtures, and outside-project sentinels remain unchanged.
-- [ ] Codex deployment fixtures mutate registry and versioned caches. A failure before plugin replacement leaves the previous directory in place. A failure after replacement stops and reports, leaves the new directory in place, and does not restore the previous Codex registration. Recovery is installing an older GitHub release.
+- [ ] Codex deployment fixtures mutate registry and versioned caches. A failure before plugin replacement leaves the previous directory in place. A failure after replacement stops and reports, leaves the new directory in place, and does not restore the previous Codex registration. Recovery is installing the current GitHub release.
 - [ ] `upstream/impeccable.lock.json` inventories every vendored skill/agent file and all hashes match.
 - [ ] `upstream/impeccable.pin.json` validates and matches the lock, module, notices, generated capability index, and packaged target provenance.
 - [ ] Impeccable maintenance fixture tests cover honest release states, archive/tag equivalence, native candidate readiness, schema-1 rejection, drift and rollback, and marked issue reconciliation without network or tracked-file mutation.

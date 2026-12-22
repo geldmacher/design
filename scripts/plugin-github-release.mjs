@@ -16,6 +16,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { contentSummary } from "../skills/design-install-release/scripts/release-format.mjs";
 import { fileURLToPath } from "node:url";
 import {
   buildPluginTargets,
@@ -25,8 +26,7 @@ import {
 
 export const PLUGIN_NAME = "geldmacher-design";
 export const RELEASE_HOSTS = Object.freeze(["cursor", "codex", "opencode"]);
-const PROVENANCE_HOSTS = Object.freeze({ 1: Object.freeze(["cursor", "codex"]), 2: RELEASE_HOSTS });
-export const PROVENANCE_SCHEMA = 2;
+export const PROVENANCE_SCHEMA = 3;
 const scriptPath = fileURLToPath(import.meta.url);
 export const defaultRoot = dirname(dirname(scriptPath));
 const fixedArchiveTime = "1980-01-01T00:00:00Z";
@@ -477,7 +477,7 @@ function materializeGitTree(root, commit, destination, runner) {
 
 function walk(directory, base = directory) {
   const result = [];
-  for (const entry of readdirSync(directory, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
     const stat = lstatSync(path);
     if (stat.isSymbolicLink()) throw new Error(`release target contains a symlink: ${slash(relative(base, path))}`);
@@ -496,9 +496,8 @@ function targetManifest(host) {
 }
 
 function hostsForProvenance(provenance) {
-  const hosts = PROVENANCE_HOSTS[provenance?.schema];
-  if (!hosts) throw new Error("provenance.json identity is invalid");
-  return hosts;
+  if (provenance?.schema !== PROVENANCE_SCHEMA) throw new Error("Unsupported provenance.json schema (expected 3)");
+  return RELEASE_HOSTS;
 }
 
 export function assertProvenanceShape(provenance) {
@@ -542,11 +541,7 @@ export function inspectReleaseTarget(directory, host, version) {
   for (const required of ["README.md", "docs/installation.md"]) {
     if (!existsSync(join(directory, required))) throw new Error(`${host} release target is missing ${required}`);
   }
-  const digest = createHash("sha256");
-  for (const entry of entries) {
-    digest.update(`${entry.relativePath}\0${entry.mode.toString(8).padStart(3, "0")}\0${fileSha256(entry.path)}\n`);
-  }
-  return { content_sha256: digest.digest("hex"), file_count: entries.length };
+  return contentSummary(entries.map((entry) => ({ ...entry, bytes: readFileSync(entry.path) })));
 }
 
 function createDeterministicArchive(source, archive, runner) {
@@ -604,7 +599,7 @@ function verifyProvenance(provenance) {
   if (provenance.source?.clean !== true) throw new Error("provenance source must be clean");
   if (!/^[0-9a-f]{64}$/.test(provenance.release_notes_sha256 ?? "")) throw new Error("provenance release notes hash is invalid");
   if (provenance.receipt_sha256 !== receiptForProvenance(provenance)) throw new Error("provenance receipt is invalid");
-  if (provenance.release_gate?.result !== "passed"
+  if (provenance.release_gate?.result !== "passed" || Object.keys(provenance.release_gate).length !== 2
     || JSON.stringify(provenance.release_gate.commands) !== JSON.stringify(["npm run release-check", "git diff --check"])) {
     throw new Error("provenance release gate is invalid");
   }
@@ -641,6 +636,12 @@ function samePreparedSet(first, second) {
     && firstNames.every((name) => fileSha256(join(first, name)) === fileSha256(join(second, name)));
 }
 
+// A clean preparation or retry has no working-tree diff. Check the bound
+// commit against its first parent (or the empty tree for an initial commit).
+function checkReleaseCommit(root, runner, commit) {
+  git(root, ["diff-tree", "--check", "--root", "-r", "--diff-merges=first-parent", commit, "--"], runner);
+}
+
 function defaultReleaseGate(root, runner) {
   runChecked(runner, "npm", ["run", "release-check"], { cwd: root }, "npm run release-check");
   runChecked(runner, "git", ["diff", "--check"], { cwd: root }, "git diff --check");
@@ -660,6 +661,7 @@ export function prepareRelease({
   if (!gate || gate.result !== "passed") throw new Error("release gate did not return a passed result");
   const afterGate = sourceState(resolve(root), runner, { requireClean: true, requireReleaseCut: true });
   assertSameSource(source, afterGate, "release gate drifted from prepared source");
+  checkReleaseCommit(resolve(root), runner, source.commit);
 
   mkdirSync(resolve(releaseRoot), { recursive: true });
   const stagingRoot = mkdtempSync(join(resolve(releaseRoot), ".prepare-"));
@@ -758,11 +760,17 @@ function verifyRemoteRelease(root, runner, directory, provenance) {
   }
 }
 
-export function publishRelease(receipt, {
+// A separate publish invocation must recheck the bound checkout. The single
+// release transaction already gated and fingerprinted this exact candidate.
+export function publishRelease(receipt, options = {}) {
+  return publishPreparedRelease(receipt, options, true);
+}
+
+function publishPreparedRelease(receipt, {
   root = defaultRoot,
   releaseRoot = join(root, ".build", "releases"),
   runner = defaultRunner,
-} = {}) {
+}, recheck) {
   if (!/^[0-9a-f]{64}$/.test(receipt ?? "")) throw new Error("publish requires an exact provenance receipt");
   const source = sourceState(resolve(root), runner, { requireClean: true, requireReleaseCut: true });
   const directory = releaseDirectory(releaseRoot, source.version);
@@ -770,6 +778,12 @@ export function publishRelease(receipt, {
   const provenance = prepared.provenance;
   if (provenance.source.commit_sha !== source.commit || provenance.source.tree_sha !== source.tree) {
     throw new Error("prepared release differs from current source commit");
+  }
+  if (recheck) {
+    defaultReleaseGate(resolve(root), runner);
+    const checked = sourceState(resolve(root), runner, { requireClean: true, requireReleaseCut: true });
+    assertSameSource(source, checked, "release gate drifted from the prepared source");
+    checkReleaseCommit(resolve(root), runner, source.commit);
   }
   const tag = remoteTagInfo(resolve(root), runner, provenance.tag);
   if (!tag || tag.commit !== provenance.source.commit_sha) throw new Error(`remote Lightweight tag ${provenance.tag} differs from release commit`);
@@ -891,6 +905,8 @@ export function completeRelease({
       let advanced = false;
       try {
         git(resolvedRoot, ["add", "--all", "--"], runner);
+        // The release also includes pre-staged and newly discovered files.
+        git(resolvedRoot, ["diff", "--cached", "--check", "HEAD", "--"], runner);
         const stagedPaths = parseNulPaths(gitBuffer(resolvedRoot, ["diff", "--cached", "--name-only", "-z"], runner), "staged release candidate");
         if (stagedPaths.sort().join("\0") !== afterPaths.slice().sort().join("\0")) throw new Error("staged release candidate differs from validated paths");
         const tree = git(resolvedRoot, ["write-tree"], runner);
@@ -966,7 +982,7 @@ export function completeRelease({
   const verifiedMain = remoteBranchCommit(resolvedRoot, runner);
   const verifiedTag = remoteTagInfo(resolvedRoot, runner, source.tag);
   if (verifiedMain !== source.commit || verifiedTag?.commit !== source.commit) throw new Error("remote main and Lightweight tag do not bind the release commit");
-  const published = publishRelease(prepared.receipt, { root: resolvedRoot, releaseRoot, runner });
+  const published = publishPreparedRelease(prepared.receipt, { root: resolvedRoot, releaseRoot, runner }, false);
   clearRetryCommit(resolvedRoot, source, runner);
   return {
     action: "release",
