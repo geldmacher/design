@@ -22,6 +22,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { applyEdits, createScanner, findNodeAtLocation, parse as parseJsonc, parseTree, SyntaxKind } from "jsonc-parser";
 import { desktopReloadInstruction } from "./lib/desktop-host.mjs";
+import { assertUnchanged, atomicWrite as writeSharedFile } from "../skills/design-install-release/scripts/opencode-config.mjs";
 
 export const RECEIPT_NAME = ".local-deploy.json";
 export const HOSTS = ["cursor", "codex", "opencode"];
@@ -300,18 +301,26 @@ function assertOpenCodePath(path, home) {
   assertDestination(path, path, home);
 }
 
+function changeOpenCodeFile(written, home, path, bytes, next) {
+  const mode = bytes === null ? null : lstatSync(path).mode & 0o777;
+  if (next === null) {
+    assertUnchanged(home, path, { bytes, mode });
+    rmSync(path, { force: true });
+  } else {
+    writeSharedFile(home, path, next, { bytes, mode });
+  }
+  written.push({ home, path, bytes, mode, expected: { bytes: next, mode: next === null ? null : mode ?? 0o600 } });
+}
+
 function revertSharedConfigFiles(entries) {
   const errors = [];
-  for (const entry of [...entries].reverse()) {
+  for (const { home, path, bytes, mode, expected } of [...entries].reverse()) {
     try {
-      if (lstatExists(entry.path) && lstatSync(entry.path).isSymbolicLink()) {
-        throw new Error(`shared config restore target is a symlink: ${entry.path}`);
-      }
-      if (entry.existed) {
-        if (entry.bytes === null || entry.bytes === undefined) throw new Error(`shared config restore is missing the original bytes for ${entry.path}`);
-        atomicWrite(entry.path, entry.bytes);
-      } else if (lstatExists(entry.path)) {
-        rmSync(entry.path, { force: true });
+      if (bytes === null) {
+        assertUnchanged(home, path, expected);
+        rmSync(path, { force: true });
+      } else {
+        writeSharedFile(home, path, bytes, expected, mode);
       }
     } catch (error) {
       errors.push(error);
@@ -336,18 +345,13 @@ function installOpenCodeSharedConfig({ paths, opencodeConfig, opencodeCommands, 
   const written = [];
   try {
     if (!opencodeConfig.registered) {
-      atomicWrite(paths.opencodeConfig, opencodeConfig.bytes);
-      written.push({ path: paths.opencodeConfig, existed: opencodeConfig.original !== null, bytes: opencodeConfig.original });
+      changeOpenCodeFile(written, paths.home, paths.opencodeConfig, opencodeConfig.original, opencodeConfig.bytes);
     }
     if (simulateFailure === "after-opencode-config") throw new Error("simulated failure after OpenCode config update");
     if (opencodeCommands.files.some((file) => file.change)) mkdirSync(paths.opencodeCommands, { recursive: true });
     for (const file of opencodeCommands.files.filter((item) => item.change)) {
-      atomicWrite(file.destination, Buffer.from(file.source));
-      written.push({
-        path: file.destination,
-        existed: file.current !== null,
-        bytes: file.current === null ? null : Buffer.from(file.current),
-      });
+      const original = file.current === null ? null : Buffer.from(file.current);
+      changeOpenCodeFile(written, paths.home, file.destination, original, Buffer.from(file.source));
     }
     if (simulateFailure === "after-opencode-commands") throw new Error("simulated failure after OpenCode command update");
   } catch (error) {
@@ -458,12 +462,10 @@ export function uninstallOpenCodeDeployment({ plugin, home, env = process.env } 
   let packageRemoved = false;
   try {
     for (const config of plan.configs) {
-      atomicWrite(config.path, config.nextBytes);
-      written.push({ path: config.path, existed: true, bytes: config.original });
+      changeOpenCodeFile(written, paths.home, config.path, config.original, config.nextBytes);
     }
     for (const file of plan.commands) {
-      rmSync(file.destination, { force: true });
-      written.push({ path: file.destination, existed: true, bytes: file.bytes });
+      changeOpenCodeFile(written, paths.home, file.destination, file.bytes, null);
     }
     const { json, jsonc } = readOpenCodeConfigFiles(paths);
     if (openCodeSkillRegistered(json, plan.skillsPath, paths.home) || openCodeSkillRegistered(jsonc, plan.skillsPath, paths.home)) {

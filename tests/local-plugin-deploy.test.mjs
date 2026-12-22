@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
@@ -48,6 +50,8 @@ for (const full of [false, true]) {
       const cli = join(item.repository, 'scripts/local-plugin-deploy.mjs');
       mkdirSync(join(item.repository, 'scripts', 'lib'), { recursive: true });
       cpSync(new URL('../scripts/local-plugin-deploy.mjs', import.meta.url), cli);
+      const shared = 'skills/design-install-release/scripts';
+      cpSync(new URL(`../${shared}`, import.meta.url), join(item.repository, shared), { recursive: true });
       cpSync(new URL('../scripts/lib/desktop-host.mjs', import.meta.url), join(item.repository, 'scripts/lib/desktop-host.mjs'));
       symlinkSync(fileURLToPath(new URL('../node_modules', import.meta.url)), join(item.repository, 'node_modules'), 'dir');
       const callsPath = join(item.root, 'process-calls.jsonl');
@@ -926,6 +930,50 @@ test("OpenCode uninstall removes JSONC registrations while preserving all commen
       rmSync(item.root, { recursive: true, force: true });
     }
   }
+});
+
+test("local deploy preserves concurrent OpenCode edits during recovery and still restores other commands", (t) => {
+  const item = fixture();
+  t.after(() => rmSync(item.root, { recursive: true, force: true }));
+  const paths = deploymentPaths(item.home, plugin);
+  const target = join(paths.opencodeCommands, "extra.md");
+  const other = join(paths.opencodeCommands, "design.md");
+  const original = "Load the `design` skill and apply it to the current request.\nprevious\n";
+  const config = '{"theme":"concurrent"}\n';
+  mkdirSync(paths.opencodeCommands, { recursive: true });
+  writeFileSync(paths.opencodeConfig, '{"theme":"prior"}\n');
+  writeFileSync(other, original);
+  chmodSync(other, 0o640);
+  writeFileSync(join(item.repository, ".build", "plugins", "opencode", plugin, "commands", "extra.md"), "new\n");
+  const rename = fs.renameSync;
+  // Simulate another writer immediately after the command reaches its final path.
+  const intercepted = t.mock.method(fs, "renameSync", (from, to) => {
+    rename(from, to);
+    if (to === target) {
+      writeFileSync(paths.opencodeConfig, config);
+      writeFileSync(target, "user edit\n");
+    }
+  });
+  syncBuiltinESMExports();
+  try {
+    assert.throws(() => deployPreparedTargets({
+      ...metadata(item.repository), home: item.home, hosts: ["opencode"], env: {},
+      deployedAt: "2026-08-10T12:00:00.000Z", simulateFailure: "after-opencode-commands",
+    }), (error) => {
+      assert.match(error.message, /simulated failure after OpenCode command update/);
+      assert.ok(error.message.includes(paths.opencodeConfig));
+      assert.ok(error.message.includes(target));
+      return true;
+    });
+  } finally {
+    intercepted.mock.restore();
+    syncBuiltinESMExports();
+  }
+  assert.equal(readFileSync(paths.opencodeConfig, "utf8"), config);
+  assert.equal(readFileSync(target, "utf8"), "user edit\n");
+  assert.equal(readFileSync(other, "utf8"), original);
+  if (process.platform !== "win32") assert.equal(fs.statSync(other).mode & 0o777, 0o640);
+  assertNoBackupArtifacts(item.home);
 });
 
 test("failed OpenCode deploy restores the shared config and replaced command from memory", () => {
