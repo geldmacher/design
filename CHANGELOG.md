@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- Finish partial writes during Impeccable downloads. A stalled write now removes the temporary file so the next attempt can retry without manual cache cleanup.
-- Link packaged quick starts to the usage guide for the installed version. Ship the logo only in the Grok Build and Codex packages that declare it.
+- Finish partial writes to the Impeccable engine and its download lock. Keep concurrent hooks from starting another download while the lock is being written. After a stalled write, retry without manual cache cleanup.
+- Link packaged quick starts and installation instructions to the guides for the installed version. Ship the logo only in the Grok Build and Codex packages that declare it.
 
 ## 0.35.0
 

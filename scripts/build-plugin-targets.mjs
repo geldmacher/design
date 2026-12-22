@@ -726,8 +726,8 @@ function validateOpenCode(destination, version) {
   files(destination);
 }
 
-function packageReadme(host, version) {
-  const usageGuide = `https://github.com/geldmacher/design/blob/v${version}/docs/usage.md`;
+function packageReadme(host, docsBase) {
+  const usageGuide = `${docsBase}/usage.md`;
   const invocation = host === "opencode" ? "/design" : host === "cursor" ? "/design" : "$design";
   const editor = host === "opencode" ? "OpenCode" : host === "cursor" ? "Grok Build (formerly Cursor)" : "Codex";
   return [
@@ -778,9 +778,17 @@ function packageReadme(host, version) {
     `- [Motion examples](${usageGuide}#animate-with-motion) — animation direction, implementation, and free documentation prerequisites. Local guidance works offline; online documentation needs the bundled Motion MCP connection.`,
     "- [Installation guide](docs/installation.md) — updates, activation, and recovery.",
     "",
-    "The online usage guide follows the repository version and may be newer than this package.",
-    "",
   ].join("\n");
+}
+
+function writePackageGuides(destination, host, version) {
+  const docsBase = `https://github.com/geldmacher/design/blob/v${version}/docs`;
+  writeFileSync(join(destination, "README.md"), packageReadme(host, docsBase));
+  const guide = join(destination, "docs/installation.md");
+  const contents = readFileSync(guide, "utf8").replace(
+    /\]\((usage\.md|motion-maintenance\.md)(?=[#)])/g, `](${docsBase}/$1`,
+  );
+  writeFileSync(guide, contents);
 }
 
 function assertSourceRoot(sourceRoot) {
@@ -850,7 +858,7 @@ export function buildPluginTargets(outputRoot, sourceRoot = defaultRoot) {
       adaptAgentPluginSkills(destination);
     } else {
       adaptNativeSkills(destination, host);
-      writeFileSync(join(destination, "README.md"), packageReadme(host, version));
+      writePackageGuides(destination, host, version);
     }
     packageThirdPartyProvenance(destination, projectRoot, impeccablePin);
     narrowModules(destination, host);
