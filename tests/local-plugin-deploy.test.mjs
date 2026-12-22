@@ -171,6 +171,63 @@ function assertNoBackupArtifacts(directory) {
   assert.deepEqual(backupArtifactPaths(directory), []);
 }
 
+test("a failed retirement blocks a false no-op until the previous command is cleared", (t) => {
+  const item = fixture();
+  t.after(() => rmSync(item.root, { recursive: true, force: true }));
+  const options = { ...metadata(item.repository), home: item.home, hosts: ["opencode"], env: {} };
+  const paths = deploymentPaths(item.home, plugin);
+  const source = join(item.repository, ".build", "plugins", "opencode", plugin, "commands", "optional.md");
+  const shared = join(paths.opencodeCommands, "optional.md");
+  writeFileSync(source, "original");
+  deployPreparedTargets(options);
+  rmSync(source);
+  assert.throws(() => deployPreparedTargets({ ...options, simulateFailure: "after-opencode-commands" }),
+    /simulated failure after OpenCode command update/);
+  assert.equal(existsSync(join(paths.opencode, "commands", "optional.md")), false);
+  assert.equal(readFileSync(shared, "utf8"), "original");
+  for (const dryRun of [true, false]) {
+    assert.throws(() => deployPreparedTargets({ ...options, dryRun }), /incomplete.*optional\.md.*move/i);
+  }
+  writeFileSync(shared, "user edit");
+  assert.throws(() => deployPreparedTargets(options), /incomplete.*optional\.md/i);
+  assert.equal(readFileSync(shared, "utf8"), "user edit");
+  rmSync(shared);
+  deployPreparedTargets(options);
+  assert.equal(deployPreparedTargets(options).no_op, true);
+  writeFileSync(source, "replacement");
+  deployPreparedTargets(options);
+  assert.equal(readFileSync(shared, "utf8"), "replacement");
+});
+
+test("OpenCode uninstall preserves permission changes after planning", { skip: process.platform === "win32" }, (t) => {
+  const item = fixture();
+  t.after(() => rmSync(item.root, { recursive: true, force: true }));
+  const options = { ...metadata(item.repository), home: item.home, hosts: ["opencode"], env: {} };
+  const paths = deploymentPaths(item.home, plugin);
+  deployPreparedTargets(options);
+  const command = join(paths.opencodeCommands, "motion.md");
+  const original = readFileSync(command);
+  const config = readFileSync(paths.opencodeConfig);
+  chmodSync(command, 0o640);
+  const rename = fs.renameSync;
+  const intercepted = t.mock.method(fs, "renameSync", (from, to) => {
+    rename(from, to);
+    if (to === paths.opencodeConfig) chmodSync(command, 0o600);
+  });
+  syncBuiltinESMExports();
+  try {
+    assert.throws(() => uninstallOpenCodeDeployment(options), /changed concurrently/);
+  } finally {
+    intercepted.mock.restore();
+    syncBuiltinESMExports();
+  }
+  assert.equal(fs.statSync(command).mode & 0o777, 0o600);
+  assert.deepEqual(readFileSync(command), original);
+  assert.deepEqual(readFileSync(paths.opencodeConfig), config);
+  assert.equal(existsSync(paths.opencode), true);
+  assert.equal(uninstallOpenCodeDeployment(options).opencode.package_removed, true);
+});
+
 test("OpenCode retires unchanged commands, preserves edits and allows later name reuse", (t) => {
   const item = fixture();
   t.after(() => rmSync(item.root, { recursive: true, force: true }));
