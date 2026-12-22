@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.35.1
+
 - Finish partial writes to the Impeccable engine and its download lock. Keep concurrent hooks from starting another download while the lock is being written. After a stalled write, retry without manual cache cleanup.
 - Link packaged quick starts and installation instructions to the guides for the installed version. Ship the logo only in the Grok Build and Codex packages that declare it.
 
