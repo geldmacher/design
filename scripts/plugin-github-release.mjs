@@ -16,6 +16,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { contentSummary } from "../skills/design-install-release/scripts/release-format.mjs";
 import { fileURLToPath } from "node:url";
 import {
   buildPluginTargets,
@@ -476,7 +477,7 @@ function materializeGitTree(root, commit, destination, runner) {
 
 function walk(directory, base = directory) {
   const result = [];
-  for (const entry of readdirSync(directory, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
     const stat = lstatSync(path);
     if (stat.isSymbolicLink()) throw new Error(`release target contains a symlink: ${slash(relative(base, path))}`);
@@ -540,11 +541,7 @@ export function inspectReleaseTarget(directory, host, version) {
   for (const required of ["README.md", "docs/installation.md"]) {
     if (!existsSync(join(directory, required))) throw new Error(`${host} release target is missing ${required}`);
   }
-  const digest = createHash("sha256");
-  for (const entry of entries) {
-    digest.update(`${entry.relativePath}\0${entry.mode.toString(8).padStart(3, "0")}\0${fileSha256(entry.path)}\n`);
-  }
-  return { content_sha256: digest.digest("hex"), file_count: entries.length };
+  return contentSummary(entries.map((entry) => ({ ...entry, bytes: readFileSync(entry.path) })));
 }
 
 function createDeterministicArchive(source, archive, runner) {
