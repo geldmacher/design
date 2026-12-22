@@ -99,7 +99,9 @@ test("deterministic target allowlists isolate the portable package and native ad
       assert.equal(existsSync(join(first[host].path, "src", "impeccable-runtime.mjs")), true);
       assert.equal(existsSync(join(first[host].path, "modules/module.schema.json")), false);
       for (const moduleName of ["design-core", "impeccable"]) assert.equal(Object.hasOwn(JSON.parse(readFileSync(join(first[host].path, `modules/${moduleName}.json`))), "$schema"), false);
-      if (host !== "agent-plugin") assert.deepEqual(readdirSync(join(first[host].path, "assets")), ["logo.svg"]);
+      const assets = join(first[host].path, "assets");
+      if (host === "cursor" || host === "codex") assert.deepEqual(readdirSync(assets), ["logo.svg"]);
+      else assert.equal(existsSync(assets), false, host);
       const designModule = JSON.parse(readFileSync(join(first[host].path, "modules", "design-core.json"), "utf8"));
       assert.equal(designModule.capabilities.some((capability) => capability.id === "change-interface-review"), true);
       assert.equal(designModule.capabilities.some((capability) => capability.id === "detector-scan"), true);
@@ -226,9 +228,18 @@ test("deterministic target allowlists isolate the portable package and native ad
       const target = first[host].path;
       assert.equal(existsSync(join(target, "README.md")), true, `${host} release package is missing its compact README`);
       assert.equal(existsSync(join(target, "docs", "installation.md")), true, `${host} release package is missing installation guidance`);
-      assert.match(readFileSync(join(target, "README.md"), "utf8"), /docs\/installation\.md/);
+      const readme = readFileSync(join(target, "README.md"), "utf8");
+      const installation = readFileSync(join(target, "docs/installation.md"), "utf8");
+      assert.doesNotMatch(readme, /may be newer than this package/);
+      assert.doesNotMatch(readme + installation, /geldmacher\/design\/blob\/main\/docs\//);
+      assert.match(readme, /docs\/installation\.md/);
+      const usage = `https://github.com/geldmacher/design/blob/v${first.version}/docs/usage.md`;
+      for (const fragment of ["", "#recommended-workflows", "#work-efficiently", "#animate-with-motion"]) {
+        assert.ok(readme.includes(`](${usage}${fragment})`), `${host} usage link ${fragment}`);
+      }
+      assert.ok(installation.includes(`](${usage}#animate-with-motion)`), host);
+      assert.ok(installation.includes(`](https://github.com/geldmacher/design/blob/v${first.version}/docs/motion-maintenance.md)`), host);
       if (host === "cursor") {
-        const readme = readFileSync(join(target, "README.md"), "utf8");
         assert.match(readme, /Grok Build \(formerly Cursor\)/);
         assert.match(readme, /Grok Build\.app/);
         assert.match(readme, /Cursor\.app/);

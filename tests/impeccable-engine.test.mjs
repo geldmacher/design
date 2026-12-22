@@ -190,6 +190,27 @@ test('on-demand download verifies SHA-256 over HTTPS redirects, installs atomica
   assert.deepEqual(fs.readFileSync(winResult.file), winPayload);
 });
 
+test('a short cache write never publishes a truncated engine and a stalled write leaves a retryable cache', async (t) => {
+  const payload = Buffer.from('synthetic engine payload');
+  const { root } = syntheticPluginWithAsset(t, enginePlatformKey(), payload);
+  const cacheRoot = scratch(t);
+  const options = { root, cacheRoot, fetchImpl: async () => new Response(payload) };
+  const writeSync = fs.writeSync;
+  let stalled = true;
+  t.mock.method(fs, 'writeSync', (fd, buffer, offset = 0, length = buffer.length - offset) => {
+    if (stalled) return 0;
+    return writeSync(fd, buffer, offset, Math.min(3, length));
+  });
+
+  await assert.rejects(downloadAndInstallEngine(options), /Cannot write.*no progress/);
+  const file = engineCachePath(root, { cacheRoot });
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), []);
+  stalled = false;
+  const result = await downloadAndInstallEngine(options);
+  assert.deepEqual(fs.readFileSync(result.file), payload);
+  assert.equal(inspectEngineCache(root, { cacheRoot }).state, 'ready');
+});
+
 test('concurrent on-demand downloads over real HTTP streaming converge atomically without corruption', async (t) => {
   const key = enginePlatformKey();
   const payload = Buffer.alloc(64 * 1024, 0x42);
@@ -502,6 +523,51 @@ test('mid-download disconnect and unwritable cache report engine, URL or path, a
   }
 });
 
+test('a stalled lock write never spawns a download and leaves the cache retryable', (t) => {
+  const cacheRoot = scratch(t);
+  const spawnProcess = t.mock.fn(() => ({ pid: process.pid }));
+  const start = () => startBackgroundEngineDownload(pluginRoot, { cacheRoot, spawnProcess });
+  const writeSync = fs.writeSync;
+  for (const limit of [0, 3]) {
+    let remaining = limit;
+    const stalled = t.mock.method(fs, 'writeSync', (fd, buffer, offset = 0) => {
+      if (!remaining) return 0;
+      const written = writeSync(fd, Buffer.from(buffer), offset, remaining);
+      remaining -= written;
+      return written;
+    });
+    assert.throws(start, /Cannot write.*\.download\.lock.*no progress/);
+    assert.equal(spawnProcess.mock.callCount(), 0);
+    assert.deepEqual(fs.readdirSync(path.dirname(engineCachePath(pluginRoot, { cacheRoot }))), []);
+    stalled.mock.restore();
+  }
+  assert.equal(start().started, true);
+  assert.equal(spawnProcess.mock.callCount(), 1);
+});
+
+test('short lock writes keep one background download during and after initialization', (t) => {
+  const cacheRoot = scratch(t);
+  const spawnProcess = t.mock.fn(() => ({ pid: process.pid }));
+  const start = () => startBackgroundEngineDownload(pluginRoot, { cacheRoot, spawnProcess });
+  const writeSync = fs.writeSync;
+  let checkedDuringWrite = false;
+  t.mock.method(fs, 'writeSync', (fd, buffer, offset = 0, length = buffer.length - offset) => {
+    const written = writeSync(fd, Buffer.from(buffer), offset, Math.min(3, length));
+    if (!checkedDuringWrite) {
+      checkedDuringWrite = true;
+      assert.equal(start().inProgress, true);
+    }
+    return written;
+  });
+  const first = start();
+  assert.equal(first.started, true);
+  assert.equal(checkedDuringWrite, true);
+  const lock = JSON.parse(fs.readFileSync(first.lockPath, 'utf8'));
+  assert.equal(lock.token, spawnProcess.mock.calls[0].arguments[1].at(-1));
+  assert.equal(start().inProgress, true);
+  assert.equal(spawnProcess.mock.callCount(), 1);
+});
+
 test('background engine download uses a single-flight lock, avoids duplicate spawns, and recovers from stale locks', (t) => {
   const cacheRoot = path.join(scratch(t), 'bg-cache');
   const spawned = [];
@@ -536,6 +602,13 @@ test('background engine download uses a single-flight lock, avoids duplicate spa
   assert.equal(recovered.started, true);
   assert.equal(recovered.inProgress, false);
   assert.equal(spawned.length, 2);
+
+  // An interrupted writer must not hold the lock beyond the startup grace.
+  fs.writeFileSync(first.lockPath, '{"p');
+  const stale = new Date(Date.now() - 60_000);
+  fs.utimesSync(first.lockPath, stale, stale);
+  assert.equal(startBackgroundEngineDownload(pluginRoot, { cacheRoot, spawnProcess: fakeSpawn }).started, true);
+  assert.equal(spawned.length, 3);
 
   // Spawn failure cleans up the lockfile and surfaces an error.
   fs.rmSync(first.lockPath, { force: true });
