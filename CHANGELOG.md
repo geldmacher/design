@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Finish partial writes during Impeccable downloads. A stalled write now removes the temporary file so the next attempt can retry without manual cache cleanup.
+- Link packaged quick starts to the usage guide for the installed version. Ship the logo only in the Grok Build and Codex packages that declare it.
+
 ## 0.35.0
 
 - Replace the five vendored cross-platform Impeccable binaries (`~129.4 MiB`) in `skills/impeccable/scripts/bin/` with a pinned, SHA-256-verified on-demand download and OS/XDG local cache mechanism, shrinking the repository and all four built plugin packages from `~132–133 MiB` to under `4 MiB`. On first engine invocation for a pinned version, Design downloads only the active host's OS/architecture binary over HTTPS from the pinned GitHub release URL in `impeccable.pin.json` (with a dedicated 60s download timeout separate from engine execution timeouts), verifies exact byte size and SHA-256 before atomic installation into the local cache (configurable via `GELDMACHER_DESIGN_ENGINE_CACHE_DIR`), and fails closed on mismatch or unsupported platforms with actionable diagnostics. When optional project hooks run against an empty cache, they allow the edit immediately and trigger a single-flight background download without blocking or restarting on every edit. Unpinned downloads, self-updates, and `IMPECCABLE_BIN` overrides remain disabled.

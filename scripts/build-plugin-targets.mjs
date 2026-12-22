@@ -23,7 +23,6 @@ const defaultRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const plugin = "geldmacher-design";
 const nativeShared = [
   "agents",
-  "assets/logo.svg",
   "docs/installation.md",
   "LICENSE",
   "modules/design-core.json",
@@ -39,6 +38,7 @@ const nativeShared = [
 ];
 const allowed = {
   cursor: [
+    "assets/logo.svg",
     ".cursor-plugin/plugin.json",
     ...nativeShared,
     "mcp.json",
@@ -46,6 +46,7 @@ const allowed = {
     "hooks/impeccable-plugin-hook.mjs",
   ],
   codex: [
+    "assets/logo.svg",
     ".codex-plugin",
     ...nativeShared,
     "mcp.json",
@@ -725,7 +726,8 @@ function validateOpenCode(destination, version) {
   files(destination);
 }
 
-function packageReadme(host) {
+function packageReadme(host, version) {
+  const usageGuide = `https://github.com/geldmacher/design/blob/v${version}/docs/usage.md`;
   const invocation = host === "opencode" ? "/design" : host === "cursor" ? "/design" : "$design";
   const editor = host === "opencode" ? "OpenCode" : host === "cursor" ? "Grok Build (formerly Cursor)" : "Codex";
   return [
@@ -754,7 +756,7 @@ function packageReadme(host) {
     `| A new flow needs a plan | \`${invocation} shape an onboarding flow for new teams\` | Decide on the plan, then explicitly request the build |`,
     `| You want to check a branch's UI changes | \`${invocation} review quick branch\` | Read the findings, then request any follow-up changes |`,
     "",
-    "Critique and review report findings; shape produces a plan. Implementation needs an explicit request. See [worked examples](https://github.com/geldmacher/design/blob/main/docs/usage.md#recommended-workflows) and [how to work efficiently](https://github.com/geldmacher/design/blob/main/docs/usage.md#work-efficiently) for prompts, expected results, and focused checks.",
+    `Critique and review report findings; shape produces a plan. Implementation needs an explicit request. See [worked examples](${usageGuide}#recommended-workflows) and [how to work efficiently](${usageGuide}#work-efficiently) for prompts, expected results, and focused checks.`,
     "",
     "## Install and update",
     "",
@@ -772,8 +774,8 @@ function packageReadme(host) {
     "",
     "## Learn more",
     "",
-    "- [Online usage guide](https://github.com/geldmacher/design/blob/main/docs/usage.md) — examples for each operation and project setup.",
-    "- [Motion examples](https://github.com/geldmacher/design/blob/main/docs/usage.md#animate-with-motion) — animation direction, implementation, and free documentation prerequisites. Local guidance works offline; online documentation needs the bundled Motion MCP connection.",
+    `- [Online usage guide](${usageGuide}) — examples for each operation and project setup.`,
+    `- [Motion examples](${usageGuide}#animate-with-motion) — animation direction, implementation, and free documentation prerequisites. Local guidance works offline; online documentation needs the bundled Motion MCP connection.`,
     "- [Installation guide](docs/installation.md) — updates, activation, and recovery.",
     "",
     "The online usage guide follows the repository version and may be newer than this package.",
@@ -848,7 +850,7 @@ export function buildPluginTargets(outputRoot, sourceRoot = defaultRoot) {
       adaptAgentPluginSkills(destination);
     } else {
       adaptNativeSkills(destination, host);
-      writeFileSync(join(destination, "README.md"), packageReadme(host));
+      writeFileSync(join(destination, "README.md"), packageReadme(host, version));
     }
     packageThirdPartyProvenance(destination, projectRoot, impeccablePin);
     narrowModules(destination, host);

@@ -419,7 +419,12 @@ export async function downloadAndInstallEngine({
       hash.update(buffer);
       if (buffer.length > 0) {
         try {
-          fs.writeSync(fd, buffer);
+          let offset = 0;
+          while (offset < buffer.length) {
+            const count = fs.writeSync(fd, buffer, offset, buffer.length - offset);
+            if (count === 0) throw new Error('Cache write made no progress');
+            offset += count;
+          }
         } catch (error) {
           throw formatCacheFsError(error, { ...fsContext, targetPath: tempPath, action: 'write' });
         }

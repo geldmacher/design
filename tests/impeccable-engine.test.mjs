@@ -190,6 +190,27 @@ test('on-demand download verifies SHA-256 over HTTPS redirects, installs atomica
   assert.deepEqual(fs.readFileSync(winResult.file), winPayload);
 });
 
+test('a short cache write never publishes a truncated engine and a stalled write leaves a retryable cache', async (t) => {
+  const payload = Buffer.from('synthetic engine payload');
+  const { root } = syntheticPluginWithAsset(t, enginePlatformKey(), payload);
+  const cacheRoot = scratch(t);
+  const options = { root, cacheRoot, fetchImpl: async () => new Response(payload) };
+  const writeSync = fs.writeSync;
+  let stalled = true;
+  t.mock.method(fs, 'writeSync', (fd, buffer, offset = 0, length = buffer.length - offset) => {
+    if (stalled) return 0;
+    return writeSync(fd, buffer, offset, Math.min(3, length));
+  });
+
+  await assert.rejects(downloadAndInstallEngine(options), /Cannot write.*no progress/);
+  const file = engineCachePath(root, { cacheRoot });
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), []);
+  stalled = false;
+  const result = await downloadAndInstallEngine(options);
+  assert.deepEqual(fs.readFileSync(result.file), payload);
+  assert.equal(inspectEngineCache(root, { cacheRoot }).state, 'ready');
+});
+
 test('concurrent on-demand downloads over real HTTP streaming converge atomically without corruption', async (t) => {
   const key = enginePlatformKey();
   const payload = Buffer.alloc(64 * 1024, 0x42);
