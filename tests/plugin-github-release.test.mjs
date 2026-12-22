@@ -27,6 +27,7 @@ import {
   inspectReleaseTarget,
   normalizeRepository,
   prepareRelease,
+  publishRelease,
   receiptForProvenance,
   releaseFailureReport,
   releaseNotesFromChangelog,
@@ -725,4 +726,28 @@ test("schema 1 provenance accepts only Cursor and Codex targets", () => {
     "provenance.json",
   ];
   assert.doesNotThrow(() => assertProvenanceShape(schema2));
+});
+
+test("preparation and separate publication stop at either failed release check", (t) => {
+  const item = createFixture(t, { releaseReady: true });
+  const run = createGitHubRunner().runner;
+  const options = { root: item.root, releaseRoot: join(item.root, ".build", "releases"), targetBuilder: fakeTargetBuilder };
+  const prepared = prepareRelease({ ...options, runner: run, gateResult: gate });
+  const checks = ["npm run release-check", "git diff --check"];
+  for (const fail of checks) {
+    for (const publish of [false, true]) {
+      const seen = [];
+      const runner = (command, args, settings) => {
+        const name = [command, ...args].join(" ");
+        assert.notEqual(command, "gh");
+        if (!checks.includes(name)) return run(command, args, settings);
+        seen.push(name);
+        return { status: name === fail ? 1 : 0, stdout: "", stderr: "fixture failure" };
+      };
+      assert.throws(() => publish
+        ? publishRelease(prepared.receipt, { ...options, runner })
+        : prepareRelease({ ...options, runner }), new RegExp(fail + " failed"));
+      assert.deepEqual(seen, checks.slice(0, checks.indexOf(fail) + 1));
+    }
+  }
 });

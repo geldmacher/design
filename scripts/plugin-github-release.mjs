@@ -758,11 +758,17 @@ function verifyRemoteRelease(root, runner, directory, provenance) {
   }
 }
 
-export function publishRelease(receipt, {
+// A separate publish invocation must recheck the bound checkout. The single
+// release transaction already gated and fingerprinted this exact candidate.
+export function publishRelease(receipt, options = {}) {
+  return publishPreparedRelease(receipt, options, true);
+}
+
+function publishPreparedRelease(receipt, {
   root = defaultRoot,
   releaseRoot = join(root, ".build", "releases"),
   runner = defaultRunner,
-} = {}) {
+}, recheck) {
   if (!/^[0-9a-f]{64}$/.test(receipt ?? "")) throw new Error("publish requires an exact provenance receipt");
   const source = sourceState(resolve(root), runner, { requireClean: true, requireReleaseCut: true });
   const directory = releaseDirectory(releaseRoot, source.version);
@@ -770,6 +776,11 @@ export function publishRelease(receipt, {
   const provenance = prepared.provenance;
   if (provenance.source.commit_sha !== source.commit || provenance.source.tree_sha !== source.tree) {
     throw new Error("prepared release differs from current source commit");
+  }
+  if (recheck) {
+    defaultReleaseGate(resolve(root), runner);
+    const checked = sourceState(resolve(root), runner, { requireClean: true, requireReleaseCut: true });
+    assertSameSource(source, checked, "release gate drifted from the prepared source");
   }
   const tag = remoteTagInfo(resolve(root), runner, provenance.tag);
   if (!tag || tag.commit !== provenance.source.commit_sha) throw new Error(`remote Lightweight tag ${provenance.tag} differs from release commit`);
@@ -966,7 +977,7 @@ export function completeRelease({
   const verifiedMain = remoteBranchCommit(resolvedRoot, runner);
   const verifiedTag = remoteTagInfo(resolvedRoot, runner, source.tag);
   if (verifiedMain !== source.commit || verifiedTag?.commit !== source.commit) throw new Error("remote main and Lightweight tag do not bind the release commit");
-  const published = publishRelease(prepared.receipt, { root: resolvedRoot, releaseRoot, runner });
+  const published = publishPreparedRelease(prepared.receipt, { root: resolvedRoot, releaseRoot, runner }, false);
   clearRetryCommit(resolvedRoot, source, runner);
   return {
     action: "release",

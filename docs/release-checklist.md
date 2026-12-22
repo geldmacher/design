@@ -1,5 +1,7 @@
 # Release checklist
 
+Before packaging and publication, require both `npm run release-check` and `git diff --check`. Stop on either failure.
+
 ## Repository gate
 
 - [ ] Node 22 or newer is active.

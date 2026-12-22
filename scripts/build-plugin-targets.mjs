@@ -760,7 +760,7 @@ function packageReadme(host, docsBase) {
     "",
     "## Install and update",
     "",
-    "Use the [Geldmacher Marketplace](https://github.com/geldmacher/marketplace) when it supports your host, or follow the [verified release ZIP instructions](docs/installation.md#manual-installation). Older local copies and release installs are not removed automatically. See [upgrading from older installs](docs/installation.md#upgrading-from-older-installs). Design requires Node.js 22 or newer. On the first Impeccable engine run for a pinned version, Design downloads only the active OS/architecture binary over HTTPS, verifies its vendored SHA-256 checksum, and caches it locally (see [first-run engine download and local cache](docs/installation.md#first-run-engine-download-and-local-cache)).",
+    "Use the [Geldmacher Marketplace](https://github.com/geldmacher/marketplace) by default. For GitHub releases, follow the [direct release installer guide](docs/installation.md#install-or-update-with-the-release-skill). Older local copies and release installs are not removed automatically. See [upgrading from older installs](docs/installation.md#upgrading-from-older-installs). Design requires Node.js 22 or newer. On the first Impeccable engine run for a pinned version, Design downloads only the active OS/architecture binary over HTTPS, verifies its vendored SHA-256 checksum, and caches it locally (see [first-run engine download and local cache](docs/installation.md#first-run-engine-download-and-local-cache)).",
     "",
     host === "cursor"
       ? "Reload the desktop app after installing. On macOS, it may be named `Grok Build.app` or `Cursor.app`. Local plugins use `~/.cursor/plugins/local/`."

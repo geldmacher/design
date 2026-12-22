@@ -34,7 +34,6 @@ test('all source and shipped skills have scoped metadata and matching native inv
     ['skills/design', true], ['skills/design-install-release', false], ['skills/impeccable', false], ['skills/motion', false],
     ['.agents/skills/verify-impeccable-engine', true],
     ['.agents/skills/deploy-local-plugin', false],
-    ['.agents/skills/install-new-release-from-repo', false],
     ['.agents/skills/release-plugin', false],
     ['.agents/skills/update-impeccable', false],
     ['.agents/skills/update-motion', false],
