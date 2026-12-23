@@ -137,9 +137,15 @@ test("guidance transformations reproduce locked files and reject upstream anchor
         assert.doesNotMatch(first.text, /postToolUse/);
         assert.doesNotMatch(first.text, /engine-checksums\.txt/);
         assert.doesNotMatch(first.text, /The hook never blocks an edit/);
-        assert.doesNotMatch(first.text, /hermes plugins enable/);
+        assert.doesNotMatch(first.text, /hermes plugins enable|agent_before_settle|agent\/turn-stopping|\.pi\/extensions/);
+      }
+      if (path === "reference/document.md") {
+        assert.match(first.text, /<IMPECCABLE_SKILL_ROOT>\/scripts\/impeccable design-sidecar stamp/);
       }
     }
+    const harden = readFileSync(new URL("../skills/impeccable/reference/harden.md", import.meta.url), "utf8");
+    assert.match(harden, /Turkish and Azerbaijani casing/);
+    assert.match(harden, /toLocaleUpperCase\('tr'\)/);
   } finally {
     rmSync(workspace, { recursive: true, force: true });
   }

@@ -3,12 +3,12 @@
   "upstream": {
     "name": "Impeccable",
     "repository": "https://github.com/pbakaus/impeccable",
-    "tag": "skill-v4.13.16",
-    "tagObject": "df119e726bdb4cb2d3a86a9c45b91eaaaabb5135",
-    "commit": "df119e726bdb4cb2d3a86a9c45b91eaaaabb5135",
+    "tag": "skill-v4.13.20",
+    "tagObject": "d2467a4db581015a38ace64c73ed188ce4e1fd00",
+    "commit": "d2467a4db581015a38ace64c73ed188ce4e1fd00",
     "archive": {
-      "url": "https://github.com/pbakaus/impeccable/releases/download/skill-v4.13.16/universal.zip",
-      "sha256": "91db45cbe75895da50e14be0295e76ea685cd8f72e6e5dc3f1b1c28ae631e654"
+      "url": "https://github.com/pbakaus/impeccable/releases/download/skill-v4.13.20/universal.zip",
+      "sha256": "507b70a30074135ee9a92adb525bd4f32b73da0b31ba40f4d5c290591bd4b024"
     },
     "license": {
       "source": "LICENSE",
@@ -38,7 +38,7 @@
       "local-world-selection"
     ],
     "patch": "upstream/patches/impeccable-plugin.patch",
-    "patchSha256": "3498617b05d2d9da5b29714ea3fcda8fdbcbd2d66d446eb1bc131ad965ebd918",
+    "patchSha256": "80409fd73a135910c7761c6b7016a44d6105a501ec7d30b8b813494b6da2289e",
     "files": [
       {
         "source": ".cursor/agents/impeccable-asset-producer.md",
@@ -255,10 +255,11 @@
       {
         "source": ".cursor/skills/impeccable/reference/document.md",
         "destination": "skills/impeccable/reference/document.md",
-        "sourceSha256": "e109153548fc9c481ccb8b003261be14e7cddbb6940ee2ee4cb1316e2db84f3b",
-        "vendoredSha256": "825b88e8c0eacd889c1a700ef33812c77ee07e3a6b9ac623f73080fd69e22a63",
+        "sourceSha256": "258de33d58f4aa69641fedd1c1941ede4dc17521271cf483979fc0ce5473d0c9",
+        "vendoredSha256": "3630506bd411fbe84e555c21e37974aebaded26c5d144497ae69c51e9f993a1e",
         "transformations": [
-          "inline-design-document-format"
+          "inline-design-document-format",
+          "portable-dual-host-script-paths"
         ]
       },
       {
@@ -281,14 +282,14 @@
       {
         "source": ".cursor/skills/impeccable/reference/harden.md",
         "destination": "skills/impeccable/reference/harden.md",
-        "sourceSha256": "98244db22d907a134cac0c94ffb829ba480ba61cfac67ae155ac2f46444da7c9",
-        "vendoredSha256": "98244db22d907a134cac0c94ffb829ba480ba61cfac67ae155ac2f46444da7c9",
+        "sourceSha256": "865b1ddd58f96c2d1b90dcbb1109cd0e66183bfc3feccc9638ba5ba082e5dcab",
+        "vendoredSha256": "865b1ddd58f96c2d1b90dcbb1109cd0e66183bfc3feccc9638ba5ba082e5dcab",
         "transformations": []
       },
       {
         "source": ".cursor/skills/impeccable/reference/hooks.md",
         "destination": "skills/impeccable/reference/hooks.md",
-        "sourceSha256": "7cb3cc6217afc36c95d454428f6be6515705a39808a4b5bc1c9984dbb635d714",
+        "sourceSha256": "66df3c6e0f2066332104d6007e1dd0abf046f350f5384cb9bc6865a5d9c4bc49",
         "vendoredSha256": "722f31ac8ca0ca20183403bcf592bf6fdcc952c012f9978f65f456783db702f4",
         "transformations": [
           "plugin-project-maintenance",
@@ -370,8 +371,8 @@
       {
         "source": ".cursor/skills/impeccable/reference/new-work-world.md",
         "destination": "skills/impeccable/reference/new-work-world.md",
-        "sourceSha256": "d21c3473eadef9bbf4d0aaca9762889f45732c9861de38ca66b41ce26fb14d53",
-        "vendoredSha256": "25d9797876df0a9bba098461f44ce75b89634745cda8299502d9cb1ee82d7ed6",
+        "sourceSha256": "be3487619e3f90b4513c9e5f5586c1baaff79fa7ec4b5b52e67f4c5d182475d2",
+        "vendoredSha256": "aecf787f142f73c449f13d72bdabe4dc3a8470660577507521c1a934739835d2",
         "transformations": [
           "portable-dual-host-script-paths"
         ]
@@ -499,8 +500,8 @@
       {
         "source": ".cursor/skills/impeccable/scripts/engine-checksums.txt",
         "destination": "skills/impeccable/scripts/engine-checksums.txt",
-        "sourceSha256": "1275dec64eee07ff9c39ce8ff3c0a6b8bb44a56d9ce02a6687eede6c758da742",
-        "vendoredSha256": "1275dec64eee07ff9c39ce8ff3c0a6b8bb44a56d9ce02a6687eede6c758da742",
+        "sourceSha256": "9c3413e7027dfcdf6c998a914291bd92de60e3fb0077b967335d255948a11b3e",
+        "vendoredSha256": "9c3413e7027dfcdf6c998a914291bd92de60e3fb0077b967335d255948a11b3e",
         "transformations": []
       },
       {
@@ -515,7 +516,7 @@
       {
         "source": ".cursor/skills/impeccable/scripts/impeccable.cmd",
         "destination": "skills/impeccable/scripts/impeccable.cmd",
-        "sourceSha256": "94e4f6d98ee731ecd76ba51975d916ddfd95927f2be08fcad8d60a8dfe74eb6f",
+        "sourceSha256": "e9cc4c04fd81d5358d981eab1a09bd1393fa63d4d53aef0436c7a93f497f4e6f",
         "vendoredSha256": "db98dd19b2e1070607157038518aec6c581ad2eb5a319d392f207a2a5ad4b4ae",
         "transformations": [
           "native-engine-launcher"
@@ -545,8 +546,8 @@
       {
         "source": ".cursor/skills/impeccable/scripts/live-browser.js",
         "destination": "skills/impeccable/scripts/live-browser.js",
-        "sourceSha256": "0f85488fa680d40dc6274fa64efeadac9281928526fa7136127efee644e46081",
-        "vendoredSha256": "0f85488fa680d40dc6274fa64efeadac9281928526fa7136127efee644e46081",
+        "sourceSha256": "80edce2a2d4789c9f24e4bdd13c68b939ce436c997259f87a1abc61ffaa82013",
+        "vendoredSha256": "80edce2a2d4789c9f24e4bdd13c68b939ce436c997259f87a1abc61ffaa82013",
         "transformations": []
       },
       {
@@ -559,15 +560,15 @@
       {
         "source": ".cursor/skills/impeccable/scripts/VERSION",
         "destination": "skills/impeccable/scripts/VERSION",
-        "sourceSha256": "2ca68d9843db5641ad1cf7ef92e132f7b78282cb40a8b623d78eb57b1a91f040",
-        "vendoredSha256": "2ca68d9843db5641ad1cf7ef92e132f7b78282cb40a8b623d78eb57b1a91f040",
+        "sourceSha256": "f9053f799affbb63b8aee3aae069e12943ea1e19d0d952a4449eea43c56ec94b",
+        "vendoredSha256": "f9053f799affbb63b8aee3aae069e12943ea1e19d0d952a4449eea43c56ec94b",
         "transformations": []
       },
       {
         "source": ".cursor/skills/impeccable/SKILL.md",
         "destination": "skills/impeccable/SKILL.md",
-        "sourceSha256": "50e125b0560839be39cc6aa1b14487a4d6c043c3eed381371fb97be0d4e0e156",
-        "vendoredSha256": "64b0477b9c3a3ba093c73b47dd5a10840f42288053f782615a472f208b238144",
+        "sourceSha256": "03937ed8cf6daad2c7eb7fbe28d11f8e887bf4a8e82328f6d00f9e9de274ac90",
+        "vendoredSha256": "90d5c4f4d8327917764792ba7da26b2c1f11575d7a5ed2a34b52f3f57b51963e",
         "transformations": [
           "agent-skills-frontmatter",
           "scoped-skill-discovery",

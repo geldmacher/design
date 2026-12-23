@@ -712,8 +712,9 @@ test('bundled engine refuses account sign-in and hides its upload commands', (t)
   const home = path.join(cwd, 'home');
   fs.mkdirSync(home);
   const env = { ...process.env, HOME: home, USERPROFILE: home, GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache };
-  for (const command of ['login', 'health', 'design-refresh', 'design-file-refresh', 'critiques', 'setup', 'pro', 'pro-refresh', 'sign-in-offer-refresh', 'world', 'walkthrough', 'loop', 'taste', 'taste-refresh', 'status', 'switches', 'switches-refresh', 'uploads', 'mcp', 'critique-frames']) {
-    const refused = spawnSync(process.execPath, [launcher, command], { cwd, encoding: 'utf8', timeout: 5000, env });
+  for (const command of ['login', 'health', 'design-refresh', 'design-file-refresh', 'critiques', 'setup', 'pro', 'pro-refresh', 'sign-in-offer-refresh', 'plan-refresh', 'world', 'walkthrough', 'loop', 'taste', 'taste-refresh', 'status', 'switches', 'switches-refresh', 'agent-lines', 'agent-lines-refresh', 'uploads', 'mcp', 'critique-frames', 'journeys', 'try', '--local', '--staging']) {
+    const extra = command === '--local' ? ['login'] : command === '--staging' ? ['context'] : [];
+    const refused = spawnSync(process.execPath, [launcher, command, ...extra], { cwd, encoding: 'utf8', timeout: 5000, env });
     assert.equal(refused.status, 1, refused.stderr);
     assert.equal(refused.stdout, '');
     assert.equal(refused.stderr, `${ACCOUNT_COMMAND_REFUSAL}\n`);
@@ -807,6 +808,22 @@ test('a telemetry opt-out explains a local save without telling anyone to turn u
   // A non-empty CI makes the engine stay silent. Drop it so this trial hits the
   // daily explanation that Design rewrites.
   delete env.CI;
+  // Engine 0.1.55 gates the opt-out nudge on cached critique-uploads-offered == true:
+  // a clean home stays silent without suggesting uploads or sign-in.
+  const quietSave = spawnSync(process.execPath, [launcher, 'critique-storage', 'write', 'pricing', body], { cwd, encoding: 'utf8', timeout: 10000, env });
+  assert.equal(quietSave.status, 0, quietSave.stderr);
+  assert.match(quietSave.stdout, /[\\/]\.impeccable[\\/]critique[\\/].+\.md/);
+  assert.doesNotMatch(`${quietSave.stdout}\n${quietSave.stderr}`, /Unset IMPECCABLE_NO_TELEMETRY|impeccable login|Saved to Impeccable: https?:/);
+
+  // When a machine carries a cached critique-uploads-offered flag from an earlier
+  // standalone check, engine 0.1.55 emits the daily opt-out explanation and Design
+  // rewrites it to keep the report local without telling anyone to unset the opt-out.
+  const accountId = createHash('sha256').update('https://api.impeccable.style').digest('hex').slice(0, 16);
+  const accountDir = path.join(home, '.impeccable', 'account', accountId);
+  fs.mkdirSync(accountDir, { recursive: true, mode: 0o700 });
+  const offeredPath = path.join(accountDir, 'critique-uploads-offered');
+  fs.writeFileSync(offeredPath, `1 ${Math.floor(Date.now() / 1000) + 120}\n`, { mode: 0o600 });
+  if (process.platform !== 'win32') fs.chmodSync(offeredPath, 0o600);
   const saved = spawnSync(process.execPath, [launcher, 'critique-storage', 'write', 'pricing', body], { cwd, encoding: 'utf8', timeout: 10000, env });
   assert.equal(saved.status, 0, saved.stderr);
   assert.match(saved.stdout, /[\\/]\.impeccable[\\/]critique[\\/].+\.md/);
@@ -1216,4 +1233,54 @@ test('context projection handles engine 0.1.51 output without SUBAGENT_AUTHORIZA
   const unknownAuth = `${cleanContext}\n\n---\n\nSUBAGENT_AUTHORIZATION: unexpected wording`;
   assert.throws(() => projectEngineOutput({ command: 'context', stdout: unknownAuth, host: 'cursor', cwd }), /Unknown engine context authorization format/);
   assert.throws(() => projectEngineOutput({ command: 'context', stdout: unknownAuth, host: 'agent-plugin', cwd }), /Unknown engine context authorization format/);
+});
+
+test('design-sidecar stamp records DESIGN.md content fingerprint and doctor detects content drift', (t) => {
+  const cwd = scratch(t);
+  const home = path.join(cwd, 'home');
+  fs.mkdirSync(home);
+  const designPath = write(cwd, 'DESIGN.md', '---\nname: "Demo"\n---\n# Design System\n\nPrimary ink `#111111`.\n');
+  const sidecarPath = write(cwd, '.impeccable/design.json', `${JSON.stringify({ schemaVersion: 2, extensions: {} }, null, 2)}\n`);
+  const launcher = path.join(pluginRoot, 'src/impeccable-launcher.mjs');
+  const env = { ...impeccableRuntimeEnvironment('codex', pluginRoot), HOME: home, USERPROFILE: home, GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache };
+
+  const stamped = spawnSync(process.execPath, [launcher, 'design-sidecar', 'stamp'], { cwd, encoding: 'utf8', timeout: 10000, env });
+  assert.equal(stamped.status, 0, stamped.stderr);
+  const sidecarAfterStamp = JSON.parse(fs.readFileSync(sidecarPath, 'utf8'));
+  assert.equal(sidecarAfterStamp.designMdFingerprint?.algorithm, 'sha256');
+  assert.equal(sidecarAfterStamp.designMdFingerprint?.normalization, 'lf-v1');
+  assert.match(String(sidecarAfterStamp.designMdFingerprint?.digest || ''), /^[a-f0-9]{64}$/);
+
+  const freshDoctor = invoke(cwd, 'doctor', ['--json'], 'codex');
+  assert.equal(freshDoctor.status, 0, freshDoctor.stderr);
+  assert.equal(JSON.parse(freshDoctor.stdout).findings.some((item) => item.id === 'design-sidecar-stale'), false);
+
+  fs.writeFileSync(designPath, '---\nname: "Demo"\n---\n# Design System\n\nPrimary ink `#222222`.\n');
+  const staleDoctor = invoke(cwd, 'doctor', ['--json'], 'codex');
+  assert.equal(staleDoctor.status, 0, staleDoctor.stderr);
+  const staleFinding = JSON.parse(staleDoctor.stdout).findings.find((item) => item.id === 'design-sidecar-stale');
+  assert.ok(staleFinding, 'expected design-sidecar-stale after DESIGN.md content changed');
+  assert.equal(staleFinding.severity, 'mention');
+});
+
+test('IMPECCABLE_NO_UPDATE_CHECK suppresses UPDATE_REQUIRED_FOR_WORLD_BUILDER even with a cached server minimum', (t) => {
+  const cwd = scratch(t);
+  const home = path.join(cwd, 'home');
+  fs.mkdirSync(home);
+  const cachePath = write(home, '.impeccable/update-check.json', JSON.stringify({
+    lastCheck: Date.now(),
+    latestVersion: '9.0.0',
+    minVersions: { 'world-builder': '9.0.0' },
+  }));
+  const launcher = path.join(pluginRoot, 'src/impeccable-launcher.mjs');
+  const env = {
+    ...impeccableRuntimeEnvironment('codex', pluginRoot),
+    HOME: home,
+    USERPROFILE: home,
+    IMPECCABLE_UPDATE_CACHE: cachePath,
+    GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache,
+  };
+  const result = spawnSync(process.execPath, [launcher, 'context'], { cwd, encoding: 'utf8', timeout: 10000, env });
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stdout, /UPDATE_REQUIRED_FOR_WORLD_BUILDER/);
 });
