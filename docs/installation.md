@@ -83,7 +83,7 @@ The installer registers `~/.config/opencode/geldmacher-design/skills` and this p
 For an optional independent check before preview, use the matching host and tag. The installer still verifies the release.
 
 ```sh
-archive="geldmacher-design-cursor-v0.36.0.zip"
+archive="geldmacher-design-cursor-v0.36.1.zip"
 
 verify_release_file() {
   file="$1"
