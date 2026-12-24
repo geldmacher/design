@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.36.2
+
+- Download and verify the pinned Impeccable engine once before parallel tests start. This keeps download time outside CLI timeouts and prevents duplicate downloads when the cache is empty.
+- Cancel superseded pull request checks while keeping each push to `main` independent. CI continues to verify all five engine pins and runs native tests on four platforms. Hosted Apple Silicon tests are paused because GitHub frequently cannot assign a runner.
+
 ## 0.36.1
 
 - Update bundled Impeccable to skill 4.13.20 and native engine 0.1.55 (skipping prereleases 4.13.17 through 4.13.19). Integrated changes include default alignment checks on web projects in `polish`, `impeccable shot` settling lazy images without mutating `loading` attributes, `detect --element` single-element measurements and `--gitlab` Code Quality output, `DOMContentLoaded` wait on URL scans, skipping non-dialog inert subtrees buried under opaque overlays, content-fingerprinted `DESIGN.md` sidecar freshness via `impeccable design-sidecar stamp`, zero-side-effect no-op design hooks in non-UI repositories, Turkish and Azerbaijani casing guidance in `harden`, HTML sketch cards when image generation is unavailable in `new-work-world`, and Steer pill Send-button polish in live mode. Design keeps its on-demand Node.js SHA-256 engine cache (so upstream's Windows `certutil.exe` launcher change is superseded by Node `crypto`), excludes Pi and DeepSeek Harness from hook docs alongside Hermes Agent, keeps `UPDATE_REQUIRED_FOR_WORLD_BUILDER` suppressed via `IMPECCABLE_NO_UPDATE_CHECK=1`, and refuses hidden rehearsal and account commands (`try`, `--local`, `--staging`, `plan-refresh`, `agent-lines`, `agent-lines-refresh`, `journeys`) before the engine starts.
