@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { runTests } from '../../../../scripts/run-tests.mjs';
 
 const root = path.resolve(import.meta.dirname, '../../../..');
 const engineTests = ['impeccable-engine', 'live-output', 'component-review', 'detector-orchestration', 'hook', 'codex-hook', 'host', 'guidance-contract', 'portable-runtime', 'plugin-targets', 'impeccable-maintenance', 'project-state', 'motion-maintenance', 'motion-contract'];
@@ -33,22 +33,22 @@ function sourceHashes(sourceRoot) {
   return hashes;
 }
 
-export function verifyEngine({ sourceRoot = root, all = false, run = spawnSync } = {}) {
+export function verifyEngine({ sourceRoot = root, all = false, env = process.env, run } = {}) {
   const tests = selectTests(sourceRoot, all);
   const before = sourceHashes(sourceRoot);
   const pin = JSON.parse(fs.readFileSync(path.join(sourceRoot, 'upstream/impeccable.pin.json')));
   const evidence = fs.mkdtempSync(path.join(os.tmpdir(), 'design-engine-evidence-'));
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'design-engine-home-'));
   // A verifier may itself be exercised by node --test. Do not inherit its child-runner context.
-  const environment = { ...process.env };
+  const environment = { ...env };
   delete environment.NODE_TEST_CONTEXT;
   const engineCache = environment.GELDMACHER_DESIGN_ENGINE_CACHE_DIR || path.join(home, 'engine-cache');
   let result, cleanupError = null;
   try {
-    result = run(process.execPath, ['--test', '--test-reporter=tap', ...tests], {
+    result = runTests(['--test-reporter=tap', ...tests], {
       cwd: sourceRoot, encoding: 'utf8', timeout: 180000, maxBuffer: 16 * 1024 * 1024, shell: false,
       env: { ...environment, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, 'codex'), XDG_CONFIG_HOME: path.join(home, 'config'), XDG_CACHE_HOME: path.join(home, 'cache'), XDG_DATA_HOME: path.join(home, 'data'), GELDMACHER_DESIGN_ENGINE_CACHE_DIR: engineCache, IMPECCABLE_NO_UPDATE_CHECK: '1', IMPECCABLE_UPDATE_CACHE: path.join(home, 'update.json') },
-    });
+    }, run);
   } catch (error) { result = { status: null, error }; }
   finally {
     try { fs.rmSync(home, { recursive: true, force: true }); } catch (error) { cleanupError = error.message; }

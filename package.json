@@ -30,7 +30,7 @@
     "prepare:impeccable-update": "node scripts/prepare-impeccable-update.mjs",
     "apply:impeccable-update": "node scripts/apply-impeccable-update.mjs",
     "validate": "node scripts/validate-plugin.mjs",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node scripts/run-tests.mjs tests/*.test.mjs",
     "check:links": "node scripts/check-links.mjs",
     "release:plugin": "node scripts/plugin-github-release.mjs",
     "release-check": "npm run build:capabilities -- --check && npm run check:commands && npm run check:targets && npm run check:english && npm run validate && npm run check:links && npm run verify:impeccable-engine -- --all",
