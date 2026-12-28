@@ -24,7 +24,7 @@ import {
 import { runBundledImpeccable, impeccableRuntimeEnvironment } from '../src/impeccable-runtime.mjs';
 import { readProjectContext } from '../src/project-context.mjs';
 import { runDetectorScan } from '../src/detector-scan.mjs';
-import { ACCOUNT_COMMAND_REFUSAL, LOCAL_ONLY_SAVE_NOTE, projectEngineOutput, projectFindings, suppressUploadEnablement } from '../src/impeccable-plugin-commands.mjs';
+import { ACCOUNT_COMMAND_REFUSAL, LOCAL_ONLY_SAVE_NOTE, createTextLineFilter, projectEngineOutput, projectFindings, suppressUploadEnablement } from '../src/impeccable-plugin-commands.mjs';
 import { evaluatePluginHook } from '../hooks/impeccable-plugin-hook.mjs';
 import { evaluateCodexPluginHook } from '../hooks/impeccable-codex-hook.mjs';
 
@@ -716,7 +716,19 @@ test('a standalone engine takeover notice stays out of bundled engine diagnostic
   const raw = spawnSync(engine.file, ['detect', 'index.html', '--json'], {
     cwd, env: impeccableRuntimeEnvironment('codex', pluginRoot, env), encoding: 'utf8', timeout: 10000,
   });
-  assert.match(raw.stderr, notice);
+  assert.ok([0, 2].includes(raw.status), raw.stderr);
+  // Upstream cross-builds linux-arm64 without IMPECCABLE_RELEASE_BUILD, so that binary never emits the notice.
+  if (engine.platform !== 'linux-arm64') assert.match(raw.stderr, notice);
+
+  const line = "Impeccable's engine is now 0.1.56 (was 0.1.55). Agents already running keep 0.1.55 until they restart.\n";
+  const injected = runBundledImpeccable({ pluginRoot, cwd, command: 'detect', host: 'cursor', env,
+    spawn: () => ({ status: 0, stdout: '[]\n', stderr: `${line}kept\n` }) });
+  assert.equal(injected.stderr, 'kept\n');
+  let filtered = '';
+  const filter = createTextLineFilter((chunk) => { filtered += chunk; });
+  filter.push(`${line}kept\n`);
+  filter.finish();
+  assert.equal(filtered, 'kept\n');
 
   fs.writeFileSync(stamp, '0.0.1\n');
   const launcher = path.join(pluginRoot, 'src/impeccable-launcher.mjs');
