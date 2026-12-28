@@ -139,6 +139,10 @@ test("guidance transformations reproduce locked files and reject upstream anchor
         assert.doesNotMatch(first.text, /The hook never blocks an edit/);
         assert.doesNotMatch(first.text, /hermes plugins enable|agent_before_settle|agent\/turn-stopping|\.pi\/extensions/);
       }
+      if (path === "reference/critique.md") {
+        assert.match(first.text, /<IMPECCABLE_SKILL_ROOT>\/scripts\/impeccable measure align <url>/);
+        assert.match(first.text, /only if its crop shows the miss at 1x; others are false positives/);
+      }
       if (path === "reference/document.md") {
         assert.match(first.text, /<IMPECCABLE_SKILL_ROOT>\/scripts\/impeccable design-sidecar stamp/);
       }

@@ -687,6 +687,49 @@ test('status and diagnose leave the user home and standalone engines untouched o
   }
 });
 
+test('--version reports the bundled skill and engine despite an inherited CLI version', (t) => {
+  const cwd = scratch(t);
+  const launcher = path.join(pluginRoot, 'src/impeccable-launcher.mjs');
+  const env = {
+    ...process.env, HOME: cwd, USERPROFILE: cwd, IMPECCABLE_HOST: 'codex',
+    GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache, IMPECCABLE_CLI_VERSION: '1.2.3',
+  };
+  const expected = `impeccable ${pin.version} (engine ${pin.engine.version})\n`;
+  const streamed = spawnSync(process.execPath, [launcher, '--version'], { cwd, env, encoding: 'utf8', timeout: 10000 });
+  assert.equal(streamed.status, 0, streamed.stderr);
+  assert.equal(streamed.stdout, expected);
+  assert.equal(runBundledImpeccable({ pluginRoot, cwd, command: '-v', host: 'cursor', env, timeout: 10000 }).stdout, expected);
+});
+
+test('a standalone engine takeover notice stays out of bundled engine diagnostics', (t) => {
+  const root = scratch(t);
+  const cwd = path.join(root, 'app');
+  const home = path.join(root, 'home');
+  write(cwd, 'index.html', '<!doctype html><html><body><p>Hello</p></body></html>\n');
+  const stamp = write(home, '.impeccable/bin/.engine-announced', '0.0.1\n');
+  const env = {
+    ...process.env, HOME: home, USERPROFILE: home, IMPECCABLE_HOST: 'codex',
+    IMPECCABLE_HOME: path.join(home, '.impeccable'), GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache,
+  };
+  const notice = /Impeccable's engine is now/;
+  const engine = resolveEngine(pluginRoot, { env, allowDownload: false });
+  const raw = spawnSync(engine.file, ['detect', 'index.html', '--json'], {
+    cwd, env: impeccableRuntimeEnvironment('codex', pluginRoot, env), encoding: 'utf8', timeout: 10000,
+  });
+  assert.match(raw.stderr, notice);
+
+  fs.writeFileSync(stamp, '0.0.1\n');
+  const launcher = path.join(pluginRoot, 'src/impeccable-launcher.mjs');
+  const streamed = spawnSync(process.execPath, [launcher, 'detect', 'index.html', '--json'], { cwd, env, encoding: 'utf8', timeout: 10000 });
+  assert.ok([0, 2].includes(streamed.status), streamed.stderr);
+  assert.doesNotMatch(streamed.stderr, notice);
+
+  fs.writeFileSync(stamp, '0.0.1\n');
+  const doctor = runBundledImpeccable({ pluginRoot, cwd, command: 'doctor', host: 'cursor', env, timeout: 10000 });
+  assert.equal(doctor.status, 0, doctor.error || doctor.stderr);
+  assert.doesNotMatch(doctor.stderr, notice);
+});
+
 test('named world commands preserve local design files even with --print', (t) => {
   const cwd = scratch(t);
   const home = path.join(cwd, 'home');

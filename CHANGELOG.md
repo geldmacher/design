@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Update bundled Impeccable to skill 4.13.21 and native engine 0.1.56. `critique` now measures alignment and reports only misses confirmed by a crop. `--version` reports the bundled skill and engine versions, and Design drops the engine's standalone takeover notice from diagnostics.
+
 ## 0.36.2
 
 - Download and verify the pinned Impeccable engine once before parallel tests start. This keeps download time outside CLI timeouts and prevents duplicate downloads when the cache is empty.
