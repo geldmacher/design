@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Update bundled Impeccable to skill 4.13.22 and native engine 0.1.57. `critique` uses plain-language severity groups and never rates a page Good while a P0 or P1 stands; the engine sorts static CSS `@layer` cascades and Design maps Windows on ARM to the pinned `windows-x64` engine.
+
 ## 0.36.2
 
 - Download and verify the pinned Impeccable engine once before parallel tests start. This keeps download time outside CLI timeouts and prevents duplicate downloads when the cache is empty.

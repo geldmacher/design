@@ -24,7 +24,7 @@ import {
 import { runBundledImpeccable, impeccableRuntimeEnvironment } from '../src/impeccable-runtime.mjs';
 import { readProjectContext } from '../src/project-context.mjs';
 import { runDetectorScan } from '../src/detector-scan.mjs';
-import { ACCOUNT_COMMAND_REFUSAL, LOCAL_ONLY_SAVE_NOTE, projectEngineOutput, projectFindings, suppressUploadEnablement } from '../src/impeccable-plugin-commands.mjs';
+import { ACCOUNT_COMMAND_REFUSAL, LOCAL_ONLY_SAVE_NOTE, createTextLineFilter, projectEngineOutput, projectFindings, suppressUploadEnablement } from '../src/impeccable-plugin-commands.mjs';
 import { evaluatePluginHook } from '../hooks/impeccable-plugin-hook.mjs';
 import { evaluateCodexPluginHook } from '../hooks/impeccable-codex-hook.mjs';
 
@@ -66,6 +66,10 @@ test('pinned engine provenance, cache path resolution across OS conventions, and
   for (const key of enginePlatforms) {
     assert.ok(verifiedPin.engine.assets[key]);
   }
+  assert.equal(enginePlatformKey('win32', 'arm64'), 'windows-x64');
+  assert.equal(enginePlatformKey('win32', 'arm'), 'windows-x64');
+  assert.equal(enginePlatformKey('win32', 'x64'), 'windows-x64');
+  assert.ok(enginePlatforms.includes(enginePlatformKey('win32', 'arm64')));
   assert.throws(() => resolveEngine(pluginRoot, { platform: 'freebsd', arch: 'x64', allowDownload: false }), /Unsupported Impeccable engine platform: freebsd-x64/);
   const broken = structuredClone(pin.engine);
   delete broken.assets['linux-arm64'];
@@ -685,6 +689,61 @@ test('status and diagnose leave the user home and standalone engines untouched o
       assert.deepEqual(inventory(root), before, `${host} ${args[0]} wrote files or probed another engine`);
     }
   }
+});
+
+test('--version reports the bundled skill and engine despite an inherited CLI version', (t) => {
+  const cwd = scratch(t);
+  const launcher = path.join(pluginRoot, 'src/impeccable-launcher.mjs');
+  const env = {
+    ...process.env, HOME: cwd, USERPROFILE: cwd, IMPECCABLE_HOST: 'codex',
+    GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache, IMPECCABLE_CLI_VERSION: '1.2.3',
+  };
+  const expected = `impeccable ${pin.version} (engine ${pin.engine.version})\n`;
+  const streamed = spawnSync(process.execPath, [launcher, '--version'], { cwd, env, encoding: 'utf8', timeout: 10000 });
+  assert.equal(streamed.status, 0, streamed.stderr);
+  assert.equal(streamed.stdout, expected);
+  assert.equal(runBundledImpeccable({ pluginRoot, cwd, command: '-v', host: 'cursor', env, timeout: 10000 }).stdout, expected);
+});
+
+test('a standalone engine takeover notice stays out of bundled engine diagnostics', (t) => {
+  const root = scratch(t);
+  const cwd = path.join(root, 'app');
+  const home = path.join(root, 'home');
+  write(cwd, 'index.html', '<!doctype html><html><body><p>Hello</p></body></html>\n');
+  const stamp = write(home, '.impeccable/bin/.engine-announced', '0.0.1\n');
+  const env = {
+    ...process.env, HOME: home, USERPROFILE: home, IMPECCABLE_HOST: 'codex',
+    IMPECCABLE_HOME: path.join(home, '.impeccable'), GELDMACHER_DESIGN_ENGINE_CACHE_DIR: sharedEngineCache,
+  };
+  const notice = /Impeccable's engine is now/;
+  const engine = resolveEngine(pluginRoot, { env, allowDownload: false });
+  const raw = spawnSync(engine.file, ['detect', 'index.html', '--json'], {
+    cwd, env: impeccableRuntimeEnvironment('codex', pluginRoot, env), encoding: 'utf8', timeout: 10000,
+  });
+  assert.ok([0, 2].includes(raw.status), raw.stderr);
+  // Upstream cross-builds linux-arm64 without IMPECCABLE_RELEASE_BUILD, so that binary never emits the notice.
+  if (engine.platform !== 'linux-arm64') assert.match(raw.stderr, notice);
+
+  const line = "Impeccable's engine is now 0.1.56 (was 0.1.55). Agents already running keep 0.1.55 until they restart.\n";
+  const injected = runBundledImpeccable({ pluginRoot, cwd, command: 'detect', host: 'cursor', env,
+    spawn: () => ({ status: 0, stdout: '[]\n', stderr: `${line}kept\n` }) });
+  assert.equal(injected.stderr, 'kept\n');
+  let filtered = '';
+  const filter = createTextLineFilter((chunk) => { filtered += chunk; });
+  filter.push(`${line}kept\n`);
+  filter.finish();
+  assert.equal(filtered, 'kept\n');
+
+  fs.writeFileSync(stamp, '0.0.1\n');
+  const launcher = path.join(pluginRoot, 'src/impeccable-launcher.mjs');
+  const streamed = spawnSync(process.execPath, [launcher, 'detect', 'index.html', '--json'], { cwd, env, encoding: 'utf8', timeout: 10000 });
+  assert.ok([0, 2].includes(streamed.status), streamed.stderr);
+  assert.doesNotMatch(streamed.stderr, notice);
+
+  fs.writeFileSync(stamp, '0.0.1\n');
+  const doctor = runBundledImpeccable({ pluginRoot, cwd, command: 'doctor', host: 'cursor', env, timeout: 10000 });
+  assert.equal(doctor.status, 0, doctor.error || doctor.stderr);
+  assert.doesNotMatch(doctor.stderr, notice);
 });
 
 test('named world commands preserve local design files even with --print', (t) => {
