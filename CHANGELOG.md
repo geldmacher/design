@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Update bundled Impeccable to skill 4.13.21 and native engine 0.1.56. `critique` now measures alignment and reports only misses confirmed by a crop. `--version` reports the bundled skill and engine versions, and Design drops the engine's standalone takeover notice from diagnostics.
+- Update bundled Impeccable to skill 4.13.22 and native engine 0.1.57. `critique` uses plain-language severity groups and never rates a page Good while a P0 or P1 stands; the engine sorts static CSS `@layer` cascades and Design maps Windows on ARM to the pinned `windows-x64` engine.
 
 ## 0.36.2
 

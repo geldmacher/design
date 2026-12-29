@@ -142,6 +142,8 @@ test("guidance transformations reproduce locked files and reject upstream anchor
       if (path === "reference/critique.md") {
         assert.match(first.text, /<IMPECCABLE_SKILL_ROOT>\/scripts\/impeccable measure align <url>/);
         assert.match(first.text, /only if its crop shows the miss at 1x; others are false positives/);
+        assert.match(first.text, /A P0 or P1 finding caps the word at Acceptable/);
+        assert.match(first.text, /### Fix first/);
       }
       if (path === "reference/document.md") {
         assert.match(first.text, /<IMPECCABLE_SKILL_ROOT>\/scripts\/impeccable design-sidecar stamp/);

@@ -66,6 +66,10 @@ test('pinned engine provenance, cache path resolution across OS conventions, and
   for (const key of enginePlatforms) {
     assert.ok(verifiedPin.engine.assets[key]);
   }
+  assert.equal(enginePlatformKey('win32', 'arm64'), 'windows-x64');
+  assert.equal(enginePlatformKey('win32', 'arm'), 'windows-x64');
+  assert.equal(enginePlatformKey('win32', 'x64'), 'windows-x64');
+  assert.ok(enginePlatforms.includes(enginePlatformKey('win32', 'arm64')));
   assert.throws(() => resolveEngine(pluginRoot, { platform: 'freebsd', arch: 'x64', allowDownload: false }), /Unsupported Impeccable engine platform: freebsd-x64/);
   const broken = structuredClone(pin.engine);
   delete broken.assets['linux-arm64'];
