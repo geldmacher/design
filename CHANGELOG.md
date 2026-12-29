@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Update bundled Impeccable to skill 4.13.22 and native engine 0.1.57. `critique` uses plain-language severity groups and never rates a page Good while a P0 or P1 stands; the engine sorts static CSS `@layer` cascades and Design maps Windows on ARM to the pinned `windows-x64` engine.
+## 0.37.0
+
+- Update bundled Impeccable to skill 4.13.22 and native engine 0.1.57. `critique` uses plain-language severity groups (`Fix first`, `Worth fixing`, `Polish`) and never rates a page Good while a P0 or P1 stands; crop-verified `measure align` and `measure optical` remain in `critique`. The engine sorts static CSS `@layer` cascades. Design maps Windows on ARM to the pinned `windows-x64` engine, strips inherited `IMPECCABLE_CLI_VERSION` so `--version` reports the bundled skill, and filters the standalone-engine takeover notice from stderr. Design keeps reports local and continues to refuse account commands (`taste`, `world`, `login`/`logout`, `loop`) before the engine starts.
 
 ## 0.36.2
 
